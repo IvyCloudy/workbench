@@ -32,6 +32,7 @@ import { syncDeletedRows } from '../utils/deletedRowsStore';
 import { confirmDeleteTestCase } from '../services/http';
 import { BaseEditorProvider } from '../providers/BaseEditorProvider';
 import { TelemetryService } from '../utils/telemetry';
+import { caseDeletionTelemetryProps } from '../utils/telemetryProps';
 import { buildErrorProps } from '../services/utils';
 import { syncDeletedResultTelemetryProps } from '../utils/extensionHelpers';
 import { normalizeSourceId } from '../utils/testcaseId';
@@ -83,6 +84,7 @@ function buildHandlers(): Record<string, Handler> {
         setMarkRects: handleSetMarkRects,
         clearAllMarks: handleClearAllMarks,
         deleteRows: handleDeleteRows,
+        deleteRowsLocalOnly: handleDeleteRowsLocalOnly,
         confirmDeleteRows: handleConfirmDeleteRows,
         preValidateGateResponse: handlePreValidateGateResponse,
         runFormatValidation: handleRunFormatValidation,
@@ -356,9 +358,7 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
         return;
     }
     const filePath = ctx.getFilePath();
-    const tsIds: string[] = Array.isArray(msg?.data?.tsIds)
-        ? msg.data.tsIds.map((x: any) => String(x)).filter(Boolean)
-        : [];
+    const tsIds: string[] = toNonEmptyStringArray(msg?.data?.tsIds);
     if (tsIds.length === 0 || !ctx.extensionContext) {
         ctx.webviewPanel.webview.postMessage({
             type: 'confirmDeleteRowsResult', ok: false, items: [],
@@ -531,6 +531,42 @@ async function handleRunFormatValidation(_msg: any, ctx: EditorMsgCtx): Promise<
     });
 }
 
+/** webview 消息中的 tsId / tsIdOrder 统一清洗口径：数组 → 字符串 → 去空。 */
+function toNonEmptyStringArray(value: any): string[] {
+    return Array.isArray(value) ? value.map(x => String(x)).filter(Boolean) : [];
+}
+
+/**
+ * 非法 / 占位 testcase_id 的本地删除埋点：webview 已物理删除行，不调用线上删除接口。
+ * 字段命名复用 caseDeletionTelemetryProps，保证与 editor.deleteRows.* 可聚合。
+ */
+async function handleDeleteRowsLocalOnly(msg: any, ctx: EditorMsgCtx): Promise<void> {
+    const rawIds: string[] = toNonEmptyStringArray(msg?.data?.tsIds);
+    const deletedRowsNum = Number(msg?.data?.deletedRows);
+    if (rawIds.length === 0 && !(Number.isFinite(deletedRowsNum) && deletedRowsNum > 0)) return;
+
+    const rc = (msg?.data?.reasonCounts && typeof msg.data.reasonCounts === 'object')
+        ? msg.data.reasonCounts
+        : {};
+    const countOf = (key: string): string => {
+        const n = Number(rc[key]);
+        return Number.isFinite(n) && n > 0 ? String(n) : '0';
+    };
+    TelemetryService.sendTelemetryEvent('editor.deleteRows.invalidLocalOnly', {
+        fileFormat: ctx.session.type,
+        filePath: path.basename(ctx.getFilePath()),
+        localOnly: 'true',
+        deleteSource: typeof msg?.data?.source === 'string' ? msg.data.source : 'unknown',
+        deletedRows: Number.isFinite(deletedRowsNum) && deletedRowsNum >= 0
+            ? String(deletedRowsNum)
+            : String(rawIds.length),
+        invalidEmptyCount: countOf('empty'),
+        invalidPlaceholderCount: countOf('placeholder'),
+        invalidFormatCount: countOf('invalidFormat'),
+        ...caseDeletionTelemetryProps({ filePath: ctx.getFilePath(), synced: rawIds }),
+    });
+}
+
 /**
  * 编辑器右键"删除该行 / 删除选中行"后，由前端把本次删除的 testcase_id 列表
  * 通过 postMessage 上报，本 handler 直接调用线上删除接口并弹窗反馈。
@@ -544,14 +580,10 @@ async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
         return;
     }
     const filePath = ctx.getFilePath();
-    const tsIds: string[] = Array.isArray(msg?.data?.tsIds)
-        ? msg.data.tsIds.map((x: any) => String(x)).filter(Boolean)
-        : [];
+    const tsIds: string[] = toNonEmptyStringArray(msg?.data?.tsIds);
     // 前端一并提供的「当前表格 testcase_id 有序快照」，用于失败行「删除后视图行号」计算
     // 优先使用此数据（内存态、最新），磁盘解析仅作兜底
-    const tsIdOrderFromWebview: string[] = Array.isArray(msg?.data?.tsIdOrder)
-        ? msg.data.tsIdOrder.map((x: any) => String(x)).filter(Boolean)
-        : [];
+    const tsIdOrderFromWebview: string[] = toNonEmptyStringArray(msg?.data?.tsIdOrder);
     ctx.log(`🗑 deleteRows from webview tsIds=${JSON.stringify(tsIds)} filePath=${filePath}`);
     console.log(`[editor.deleteRows] 收到消息 tsIds=${JSON.stringify(tsIds)} filePath=${filePath}`);
     if (tsIds.length === 0) {

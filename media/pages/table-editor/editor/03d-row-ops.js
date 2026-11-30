@@ -131,6 +131,55 @@ function insertRow(at, count) {
     renderTable();
 }
 
+// 合法 testcase_id 口径与后端 isTestcaseIdValid 保持一致：
+// 标准 UUID / TC|MA + 32 位 hex / testagent|testflow 掩码 / MBT + 32 位小写字母数字。
+var _SYNCABLE_TSID_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(TC|MA)[0-9a-f]{32})$/i;
+
+/**
+ * 是否为"仅本地删除"的 testcase_id：空值、占位值或任何不符合合法格式的 ID。
+ * 这类行线上不可能存在对应案例，不需要走线上同步删除接口。
+ */
+function _isLocalOnlyDeleteTsId(value) {
+    var s = (value == null) ? '' : String(value).trim();
+    if (!s) return true;
+    if (_SYNCABLE_TSID_RE.test(s)) return false;
+    // testagent / testflow 掩码由渲染层统一判定，MBT 由 01-core 统一判定。
+    if (typeof _detectTcMaskKind === 'function' && _detectTcMaskKind(s) === 'mask') return false;
+    if (typeof isMbtTestcaseIdValue === 'function' && isMbtTestcaseIdValue(s)) return false;
+    return true;
+}
+
+function _localOnlyDeleteReason(value) {
+    var s = (value == null) ? '' : String(value).trim();
+    if (!s) return 'empty';
+    if (s.toUpperCase() === 'TESTCASE_ID') return 'placeholder';
+    return 'invalidFormat';
+}
+
+/** 非法 ID 本地删除专用埋点：只上报实际删除的行，不触发线上删除链路。 */
+function _reportLocalOnlyDelete(rowsToReport, source) {
+    if (!rowsToReport || rowsToReport.length === 0 || !S.vscode) return;
+    var headers = (S.data && S.data.headers) || [];
+    var tsIdIdx = headers.indexOf('testcase_id');
+    var tsIds = [];
+    var reasonCounts = { empty: 0, placeholder: 0, invalidFormat: 0 };
+    rowsToReport.forEach(function (row) {
+        var raw = tsIdIdx >= 0 && row[tsIdIdx] != null ? String(row[tsIdIdx]) : '';
+        if (raw) tsIds.push(raw);
+        var reason = _localOnlyDeleteReason(raw);
+        reasonCounts[reason] = (reasonCounts[reason] || 0) + 1;
+    });
+    S.vscode.postMessage({
+        type: 'deleteRowsLocalOnly',
+        data: {
+            tsIds: tsIds,
+            deletedRows: rowsToReport.length,
+            source: source || 'unknown',
+            reasonCounts: reasonCounts,
+        },
+    });
+}
+
 /**
  * 收集待删除行的 testcase_id，并标记为"待删除"（置灰+划线），不立即物理删除。
  * 由扩展端调线上删除接口，回包成功后（applyDeleteRowsResult）才真正 splice + 落盘。
@@ -144,11 +193,10 @@ function _collectPendingDelete(rowsToDelete) {
     var tsIds = [];
     rowsToDelete.forEach(function (row) {
         var tsId = row[tsIdIdx] != null ? String(row[tsIdIdx]) : '';
-        // 只有 testcase_id 非空（线上可能存在）才调删除接口；纯本地行（无 tsId）直接物理删除。
-        if (tsId) {
-            S._pendingDeleteTsIds.add(tsId);
-            tsIds.push(tsId);
-        }
+        // 仅合法 testcase_id 可能对应线上案例；空值 / 占位 / 非法格式行只做本地删除。
+        if (!tsId || _isLocalOnlyDeleteTsId(tsId)) return;
+        S._pendingDeleteTsIds.add(tsId);
+        tsIds.push(tsId);
     });
     return tsIds;
 }
@@ -508,8 +556,11 @@ function deleteRow(ri) {
     var rowToDelete = S.data.rows[ri];
     var tsId = (tsIdIdx >= 0 && rowToDelete[tsIdIdx] != null) ? String(rowToDelete[tsIdIdx]) : '';
 
-    // 纯本地行（无 testcase_id）或非案例文件（S.isCaseFile=false）：直接物理删除，不调接口（线上无记录）
-    if (!tsId || !S.isCaseFile) {
+    // 空值 / 占位值 / 非法格式 testcase_id 或非案例文件：线上不存在对应案例，直接物理删除
+    if (!tsId || !S.isCaseFile || _isLocalOnlyDeleteTsId(tsId)) {
+        if (S.isCaseFile && _isLocalOnlyDeleteTsId(tsId)) {
+            _reportLocalOnlyDelete([rowToDelete], 'row');
+        }
         S.data.rows.splice(ri, 1);
         var ddts = getDetailTables();
         ddts.forEach(function (dt) {
@@ -583,15 +634,19 @@ function deleteSelectedRows() {
     var headers = (S.data && S.data.headers) || [];
     var tsIdIdx = headers.indexOf('testcase_id');
 
-    // 拆成两组：纯本地行（无 tsId，直接物理删除）+ 已推送行（先标记待删，等接口回包）
-    var localRows = [];   // 待物理删除的行索引（降序）
-    var pendingRows = []; // 待接口删除的行对象
+    // 拆成两组：仅本地行（无 tsId / 非法 tsId，直接物理删除）+ 已推送行（先标记待删，等接口回包）
+    var localRows = [];      // 待物理删除的行索引（降序）
+    var localOnlyRows = [];  // 其中因 testcase_id 非法而本地删除的行对象（用于埋点）
+    var pendingRows = [];    // 待接口删除的行对象
     sorted.forEach(function (i) {
         var row = S.data.rows[i];
         var tsId = (tsIdIdx >= 0 && row[tsIdIdx] != null) ? String(row[tsIdIdx]) : '';
-        // 案例文件且行含 testcase_id → 走线上删除（pending）；其余（无 tsId 或整体为非案例文件）本地删除
-        if (tsId && S.isCaseFile) pendingRows.push(row);
-        else localRows.push(i);
+        // 只有案例文件中的合法 testcase_id 可能对应线上案例；非法 ID 一律本地删除
+        if (tsId && S.isCaseFile && !_isLocalOnlyDeleteTsId(tsId)) pendingRows.push(row);
+        else {
+            localRows.push(i);
+            if (S.isCaseFile && _isLocalOnlyDeleteTsId(tsId)) localOnlyRows.push(row);
+        }
     });
 
     // 谨慎操作：只要本次删除涉及"已推送案例"（删除会同步删除 TMS 平台上的案例），
@@ -626,6 +681,7 @@ function deleteSelectedRows() {
                 S._rowExpanded = nre;
             }
         });
+        _reportLocalOnlyDelete(localOnlyRows, 'selection');
 
         // 2) 已推送行：标记待删（置灰+划线），收集 tsId 待发消息
         var pendingTsIds = [];

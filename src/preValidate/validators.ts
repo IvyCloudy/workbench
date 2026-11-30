@@ -484,6 +484,32 @@ function scanDuplicateNameRows(rows: RowLike[]): Set<number> {
     return dup;
 }
 
+// -----------------------------------------------------------------------------
+// D6 · 同一文件内合法 testcase_id 重复校验（error 级硬拦截）
+// -----------------------------------------------------------------------------
+// 仅有格式合法的 ID 参与重复判定；空值 / 占位 / 样例 / 非法格式由各自 validator 单独报，
+// 避免同一行叠加多条 testcase_id 层失败。比较时 trim + 忽略大小写，兼容 UUID hex 大小写变体。
+function scanDuplicateTsIdRows(rows: RowLike[]): Set<number> {
+    const dup = new Set<number>();
+    if (!Array.isArray(rows) || rows.length < 2) return dup;
+    const bucket: Record<string, number[]> = Object.create(null);
+    for (let i = 0; i < rows.length; i++) {
+        const rec = rows[i];
+        if (!rec) continue;
+        const tsId = readTsId(rec);
+        if (isSampleCaseTsId(tsId) || !isTestcaseIdValid(tsId)) continue;
+        const key = tsId.toLowerCase();
+        (bucket[key] || (bucket[key] = [])).push(i);
+    }
+    for (const key of Object.keys(bucket)) {
+        const arr = bucket[key];
+        if (arr.length >= 2) {
+            for (const i of arr) dup.add(i);
+        }
+    }
+    return dup;
+}
+
 /**
  * empty / placeholder 两类保留"命中即 break"：
  *  · empty      —— testcase_id 完全为空，会退化成 `__EMPTY_TSID_ROW_i__` 伪 ID，
@@ -514,6 +540,7 @@ export function runValidators(
     const enableDuplicateCheck = validators === DEFAULT_VALIDATORS
         || validators.some(v => v && (v.kind === 'duplicateName' || v.kind === 'enumInvalid'));
     const duplicateRowSet = enableDuplicateCheck ? scanDuplicateNameRows(rows) : new Set<number>();
+    const duplicateTsIdRowSet = enableDuplicateCheck ? scanDuplicateTsIdRows(rows) : new Set<number>();
 
     // 两档字段（type / key_flag）列是否在整个文件中存在 → 驱动 ENUM_VALIDATOR 的两档分级
     // （列缺失→warn / 列存在→严格 error）。CSV 与 YAML 统一以"行对象是否含对应键"判定。
@@ -613,6 +640,22 @@ export function runValidators(
             (failuresByKind['duplicateName'] ||= []).push(item);
             droppedIndex.add(i);
         }
+
+        // D6 · 合法 testcase_id 重复：error 级硬拦截，字段定位到 testcase_id（sourceId）列。
+        if (duplicateTsIdRowSet.has(i)) {
+            const rowIndex = resolveRowIndex(i);
+            const reasonText = `重复的案例唯一标识：同文件内已存在相同 testcase_id「${tsId}」`;
+            const item: PushFailureItem = {
+                tsId,
+                reason: reasonText,
+                rowIndex,
+                category: classifyFailure({ reason: reasonText, validatorKind: 'duplicateTsId' }),
+                field: 'sourceId',
+                severity: 'error',
+            };
+            (failuresByKind['duplicateTsId'] ||= []).push(item);
+            droppedIndex.add(i);
+        }
     }
     return { failuresByKind, droppedIndex };
 }
@@ -652,7 +695,7 @@ export function collectInvalidFormatFailures(
  */
 export const PRE_VALIDATE_KIND_ORDER: readonly string[] = [
     'missingColumn', 'placeholder', 'empty', 'invalidFormat', 'enumInvalid',
-    'planExecNumInvalid', 'nameEmpty', 'pathEmpty', 'pathInvalid', 'duplicateName', 'todoPlaceholder',
+    'planExecNumInvalid', 'nameEmpty', 'pathEmpty', 'pathInvalid', 'duplicateName', 'duplicateTsId', 'todoPlaceholder',
 ];
 
 /** 按统一顺序展开 failuresByKind（所有校验结果先归入对应 kind，不设特例插队参数） */

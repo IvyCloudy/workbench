@@ -118,6 +118,26 @@ describe('pushPreValidate · testcase_id 格式校验 (FORMAT_VALIDATOR)', () =>
         expect(tsIds.some((t: string) => t.startsWith('__EMPTY_TSID_ROW_'))).toBe(false); // 空 → 跳过
     });
 
+    it('stepPreValidate 重复合法 ID 也持久化红色高亮并阻断推送', async () => {
+        persistPushFailures.mockClear();
+        const valid = '123e4567-e89b-12d3-a456-426614174000';
+        const ctx = {
+            telemetryPrefix: 'push',
+            fileExt: '.yaml',
+            traceId: 't6',
+            opts: { filePath: 'x.yaml', resolveRowIndex: (i: number) => i + 1 },
+        } as any;
+        const res = await stepPreValidate(ctx, [row(valid), row(valid)]);
+
+        expect(res.failures.filter(f => f.category === 'sourceId.dup')).toHaveLength(2);
+        expect(res.droppedIndex.has(0)).toBe(true);
+        expect(res.droppedIndex.has(1)).toBe(true);
+        expect(persistPushFailures).toHaveBeenCalledTimes(1);
+        const persisted = persistPushFailures.mock.calls[0][2] as any[];
+        expect(persisted.filter(f => f.category === 'sourceId.dup')).toHaveLength(2);
+        expect(persisted.every(f => f.category !== 'sourceId.dup' || f.field === 'sourceId')).toBe(true);
+    });
+
     it('中文样例占位行不参与预校验（已在样例过滤识别，不应被误判为格式非法）', async () => {
         const ctx = {
             telemetryPrefix: 'push',

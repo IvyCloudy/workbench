@@ -85,6 +85,8 @@ const VALIDATOR_KIND_TO_CATEGORY: Record<string, PushFailCategory> = {
     // §2.3.6 · 案例唯一性：同文件内 (name, path) 重复（error 级，强制阻断）
     duplicateName: 'testCaseName.dup' as PushFailCategory,
     duplicateTsId: 'sourceId.dup' as PushFailCategory,
+    // F13 · 附件记录完整性（error 级，标红 附件 列）
+    attachmentInvalid: 'fileList.empty' as PushFailCategory,
     // §2.3.5 结构完整性 · 必备列/字段存在性校验（error 级，强制阻断）
     missingColumn: 'structure.missingColumn',
 };
@@ -97,6 +99,7 @@ const MAP_ERROR_REASON_TO_CATEGORY: Record<string, string> = {
     missingExpected: 'expected.empty',
     invalidPath: 'testCasePath.format',
     invalidTestType: 'testType.enum',
+    invalidAttachment: 'fileList.empty',
     invalidCaseType: 'type.enum',
     invalidPriority: 'priority.enum',
     invalidKeyFlag:  'keyFlag.enum',

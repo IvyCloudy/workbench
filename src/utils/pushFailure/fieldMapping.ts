@@ -37,6 +37,7 @@ export type PushInterfaceField =
     | 'projectDes'
     | 'planExecNum'
     | 'testType'
+    | 'fileList'
     // ── 扩展字段码 ──
     | 'caseInfo'
     | 'testPoint'
@@ -71,6 +72,7 @@ const FIELD_LEVEL: Record<PushInterfaceField, PushFieldLevel> = {
     projectDes: 'case',
     planExecNum: 'case',
     testType: 'case',
+    fileList: 'case',
     caseInfo: 'case',
     testPoint: 'case',
     stepSeq: 'case',
@@ -114,6 +116,7 @@ const INTERFACE_FIELD_ALIASES: Array<{ field: PushInterfaceField; aliases: RegEx
     { field: 'testType',       aliases: /testType|默认执行方式|执行方式/ },
     { field: 'caseInfo',       aliases: /案例信息/ },
     { field: 'testPoint',      aliases: /测试要点/ },
+    { field: 'fileList',       aliases: /fileList|file_list|附件/ },
     // ──── 冷门资源字段 ────
     { field: 'caseLib',       aliases: /用例库|案例库|caseLib|case_lib/ },
     { field: 'tag',           aliases: /标签|tag\b|tags/ },
@@ -146,6 +149,7 @@ const MAP_ERROR_REASON_TO_FIELD: Record<string, PushInterfaceField> = {
     missingExpected: 'expected',
     invalidPath: 'testCasePath',
     invalidTestType: 'testType',
+    invalidAttachment: 'fileList',
 };
 
 /**

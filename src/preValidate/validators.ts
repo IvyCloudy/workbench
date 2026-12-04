@@ -34,6 +34,7 @@ import {
     isSampleCaseTsId,
 } from '../utils/caseRowFields';
 import { isTestAgentUuid, isTestFlowUuid, isMbtTestcaseId } from '../utils/testcaseId';
+import { normalizeAttachmentRecords, readAttachmentField } from '../utils/attachment';
 import type { PushFailureItem, RowLike, PushSubField } from '../handlers/pushCore.types';
 import { B2_ERROR_VALIDATORS, makeEnumValidator, isTypeColumnPresent, isKeyFlagColumnPresent } from '../handlers/pushCore.enumTypeValidators';
 
@@ -415,6 +416,32 @@ const PATH_EMPTY_VALIDATOR: RowValidator = {
     },
 };
 
+/**
+ * F13 · 附件记录合法性（error 级硬拦截）。
+ * 附件是可选字段：完全缺省 / 空值 / 空数组均跳过；只要写了内容，就必须可被
+ * normalizeAttachmentRecords 还原为 fileName/fileKey/fileSize 三元组。
+ */
+const ATTACHMENT_VALIDATOR: RowValidator = {
+    kind: 'attachmentInvalid',
+    severity: 'error',
+    check(row, tsId) {
+        const raw = readAttachmentField(row);
+        if (raw == null || raw === '') return null;
+        if (Array.isArray(raw) && raw.length === 0) return null;
+        try {
+            normalizeAttachmentRecords(raw);
+            return null;
+        } catch (err: any) {
+            const detail = String(err?.message || err || '附件数据非法');
+            return {
+                tsId,
+                reason: `附件数据非法：${detail}`,
+                field: 'fileList',
+            };
+        }
+    },
+};
+
 /** 内置校验器序列（按需扩展；语义即"按顺序对每行跑一遍所有校验"）。 */
 export const DEFAULT_VALIDATORS: RowValidator[] = [
     PLACEHOLDER_VALIDATOR,
@@ -423,6 +450,7 @@ export const DEFAULT_VALIDATORS: RowValidator[] = [
     ...B2_ERROR_VALIDATORS,       // B2：枚举取值 + 计划执行次数类型（error 级）
     NAME_EMPTY_VALIDATOR,         // D4：案例名称非空（error 级）
     PATH_EMPTY_VALIDATOR,         // 案例路径非空（error 级，逐行标红 path 单元格）
+    ATTACHMENT_VALIDATOR,         // F13：附件记录完整性（error 级，标红 附件 列）
     TODO_PLACEHOLDER_VALIDATOR,   // B1：「待补充」字面量（warn 级，排在末尾）
 ];
 
@@ -695,7 +723,7 @@ export function collectInvalidFormatFailures(
  */
 export const PRE_VALIDATE_KIND_ORDER: readonly string[] = [
     'missingColumn', 'placeholder', 'empty', 'invalidFormat', 'enumInvalid',
-    'planExecNumInvalid', 'nameEmpty', 'pathEmpty', 'pathInvalid', 'duplicateName', 'duplicateTsId', 'todoPlaceholder',
+    'planExecNumInvalid', 'nameEmpty', 'pathEmpty', 'pathInvalid', 'duplicateName', 'duplicateTsId', 'attachmentInvalid', 'todoPlaceholder',
 ];
 
 /** 按统一顺序展开 failuresByKind（所有校验结果先归入对应 kind，不设特例插队参数） */

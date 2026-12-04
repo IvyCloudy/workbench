@@ -146,6 +146,8 @@ export async function stepPreValidate(ctx: PushContext, rows: RowLike[]): Promis
     const duplicateNameFailures = failuresByKind['duplicateName'] || [];
     // D6 · 同文件合法 testcase_id 重复：error 级，需与 name+path 重复一样持久化字段级高亮
     const duplicateTsIdFailures = failuresByKind['duplicateTsId'] || [];
+    // F13 · 附件记录非法：error 级，需持久化字段级高亮到「附件」列
+    const attachmentFailures = failuresByKind['attachmentInvalid'] || [];
     const todoFailures = failuresByKind['todoPlaceholder'] || [];
     // 案例路径合法性校验：空路径由 PATH_EMPTY_VALIDATOR 逐行拦截，这里只判定非空 path。
     // 行数据与行号映射复用 runValidators 的同一份，命中行并入 droppedIndex。
@@ -238,6 +240,8 @@ export async function stepPreValidate(ctx: PushContext, rows: RowLike[]): Promis
         ...duplicateNameFailures,
         // D6 · 重复 testcase_id 同样持久化，编辑器侧才能按 sourceId 列显示红色高亮
         ...duplicateTsIdFailures,
+        // F13 · 附件记录非法：持久化后编辑器只标红「附件」列
+        ...attachmentFailures,
         ...pathFailures,
         ...todoFailures,
     ];

@@ -77,10 +77,11 @@
 //   rowIndex —— 主表行号（1-based），从 row.__rowIndex 读取；上层未预贴时为 undefined
 // ============================================================================
 import { normalizeSourceId } from './testcaseId';
+import { normalizeAttachmentRecords, readAttachmentField, type AttachmentRecord } from './attachment';
 
 export interface MapErrorFields {
     caseTag: string;
-    reason: 'missingTestcaseId' | 'missingOperation' | 'missingStepDesc' | 'missingExpected' | 'invalidPath' | 'invalidTestType';
+    reason: 'missingTestcaseId' | 'missingOperation' | 'missingStepDesc' | 'missingExpected' | 'invalidPath' | 'invalidTestType' | 'invalidAttachment';
     stepIdx?: number;
     rowIndex?: number;
 }
@@ -112,6 +113,33 @@ function makeMapError(message: string, fields: MapErrorFields): Error {
 /** 判断是否是映射错误（可跨 realm，基于品牌字段） */
 export function isMapError(err: any): err is Error & MapErrorFields {
     return !!(err && err[MAP_ERROR_BRAND] === true);
+}
+
+/**
+ * 案例附件 → 推送 payload 的 fileList。
+ * 无附件返回 undefined（调用方据此不写 fileList key）；
+ * 数据非法时抛结构化错误，供上层定位到附件列。
+ */
+function mapAttachmentsToPayload(
+    row: Record<string, any>,
+    caseTag: string,
+    rowIndex?: number,
+): AttachmentRecord[] | undefined {
+    const raw = readAttachmentField(row);
+    if (raw == null || raw === '') return undefined;
+    try {
+        const records = normalizeAttachmentRecords(raw);
+        // 推送 payload 只保留接口约定的三字段，displayName 仅本地展示用。
+        return records.length > 0
+            ? records.map(r => ({ fileName: r.fileName, fileKey: r.fileKey, fileSize: r.fileSize }))
+            : undefined;
+    } catch (err: any) {
+        const detail = String(err?.message || err || '附件数据非法');
+        throw makeMapError(
+            `案例 [${caseTag}] 的附件数据非法：${detail}`,
+            { caseTag, reason: 'invalidAttachment', rowIndex },
+        );
+    }
 }
 
 /** 将任意值安全转为字符串（null / undefined → ''；对象 → JSON） */
@@ -390,6 +418,7 @@ function mapChineseRowToCaseItem(row: Record<string, any>): Record<string, any> 
 
     // testType：执行方式 → 严格白名单校验（resolveTestType）：命中白名单保留；未填写/其它取值一律抛错，无默认值
     const testType = resolveTestType(row['执行方式'], caseTag, rowIndex);
+    const fileList = mapAttachmentsToPayload(row, caseTag, rowIndex);
 
     return {
         sourceId,
@@ -404,7 +433,8 @@ function mapChineseRowToCaseItem(row: Record<string, any>): Record<string, any> 
         expected,
         keyFlag: fieldOrDefault(row, '关键案例', '否'),
         projectDes: fieldOrDefault(row, '项目说明', ''),
-        planExecNum: fieldOrDefault(row, '计划执行次数', 1)
+        planExecNum: fieldOrDefault(row, '计划执行次数', 1),
+        ...(fileList ? { fileList } : {}),
     };
 }
 
@@ -486,6 +516,7 @@ export function mapRowToCaseItem(row: Record<string, any>): Record<string, any> 
 
     // testType：执行方式 → 严格白名单校验（resolveTestType）：命中白名单保留；未填写/其它取值一律抛错，无默认值
     const testType = resolveTestType(row['test_type'], caseTag, rowIndex);
+    const fileList = mapAttachmentsToPayload(row, caseTag, rowIndex);
 
     return {
         sourceId,
@@ -500,6 +531,7 @@ export function mapRowToCaseItem(row: Record<string, any>): Record<string, any> 
         expected,
         keyFlag: fieldOrDefault(row, 'key_flag', '否'),
         projectDes: fieldOrDefault(row, 'project_des', ''),
-        planExecNum: fieldOrDefault(row, 'plan_exec_num', 1)
+        planExecNum: fieldOrDefault(row, 'plan_exec_num', 1),
+        ...(fileList ? { fileList } : {}),
     };
 }

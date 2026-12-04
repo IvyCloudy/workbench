@@ -242,6 +242,27 @@
             </div>
         </div>
     </div>
+    <!-- F13 · 案例附件管理弹窗 -->
+    <div class="xs-modal-overlay" id="attachmentModal">
+        <div class="xs-modal-dialog xs-attachment-dialog">
+            <div class="xs-modal-header">
+                <span class="xs-modal-title" id="attachmentModalTitle">附件管理</span>
+                <button class="xs-modal-close" id="attachmentModalClose" title="关闭">✕</button>
+            </div>
+            <div class="xs-modal-body xs-attachment-body">
+                <div class="xs-attachment-toolbar">
+                    <button type="button" class="xs-btn xs-btn-p" id="attachmentChooseBtn">选择文件</button>
+                    <span class="xs-attachment-hint">单文件不超过 50M；禁止上传 php/jsp/asp/exe/svg/csv/py/cmd 等类型</span>
+                </div>
+                <div class="xs-attachment-progress" id="attachmentProgress" style="display:none"></div>
+                <div class="xs-attachment-list" id="attachmentList"></div>
+            </div>
+            <div class="xs-modal-footer">
+                <span id="attachmentSummary" style="flex:1;font-size:12px;color:var(--d)"></span>
+                <button type="button" class="xs-btn" id="attachmentModalDone">关闭</button>
+            </div>
+        </div>
+    </div>
 </div>
 <script nonce="{{nonce}}">
 window.__EDITOR_CONFIG__ = { dataType: '{{dataType}}', msgType: '{{msgType}}', isCaseFile: {{isCaseFile}} };

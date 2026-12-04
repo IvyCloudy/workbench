@@ -906,6 +906,7 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
             'editor/05d-detail-write.js',
             'editor/05e-array-editor.js',
             'editor/05f-delete-result.js',
+            'editor/05i-attachment-modal.js',
             'editor/05g-pre-validate-gate.js'
         ];
         const editorScriptsHtml = editorScriptFiles.map((rel) => {

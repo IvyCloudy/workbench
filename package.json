@@ -321,7 +321,8 @@
             "test_type": "执行方式",
             "key_flag": "关键案例",
             "project_des": "项目说明",
-            "plan_exec_num": "计划执行次数"
+            "plan_exec_num": "计划执行次数",
+            "file_list": "附件"
           },
           "additionalProperties": {
             "type": "string"
@@ -344,7 +345,8 @@
             "执行方式": "test_type",
             "关键案例": "key_flag",
             "项目说明": "project_des",
-            "计划执行次数": "plan_exec_num"
+            "计划执行次数": "plan_exec_num",
+            "附件": "file_list"
           },
           "additionalProperties": {
             "type": "string"

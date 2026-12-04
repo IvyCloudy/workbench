@@ -57,6 +57,7 @@
         projectDes:    ['project_des', '项目说明', 'projectDes'],
         planExecNum:   ['plan_exec_num', '计划执行次数', 'planExecNum'],
         testType:      ['test_type', '执行方式', 'testType'],
+        fileList:      ['file_list', '附件', 'fileList', 'attachment'],
         // 冗门资源/扩展字段码 —— 表格中通常无独立列，命中时兜底 tsId 列
         caseInfo: [],
         testPoint: [],

@@ -112,6 +112,8 @@ var S = {
     _detailField: '',       // 当前打开明细的字段名
     _detailRowIdx: -1,      // 当前打开明细的主表行号
     _detailMods: new Set(), // 明细修改集合 key="di,ci"
+    // F13 · 附件管理弹窗状态 {ri, ci, items, failures, requestId, uploading, timer}
+    _attachmentModal: null,
     _detailEditing: false,
     _detailSel: new Set(),  // 明细选中的子行
     // 查找/替换
@@ -1007,6 +1009,12 @@ window.addEventListener('message', function (e) {
         if (m.reason === 'reload' && typeof showToast === 'function') {
             showToast('已获取最新数据并重置筛选', 'success');
         }
+    } else if (m.type === 'attachmentUploadProgress') {
+        // F13 · 附件逐文件上传进度：由附件管理弹窗消费，不触发整表重绘。
+        if (typeof onAttachmentUploadProgress === 'function') onAttachmentUploadProgress(m);
+    } else if (m.type === 'attachmentUploadResult') {
+        // F13 · 附件上传终包：成功项写入案例，失败项保留在弹窗中可重试。
+        if (typeof onAttachmentUploadResult === 'function') onAttachmentUploadResult(m);
     } else if (m.type === 'confirmDeleteRowsResult') {
         // 删除前的线上预检回包：存在「执行/缺陷」关联的案例走表格二次确认；
         // 确认接口仅返回 type=3（案例从未推送过 TMS，无任何线上记录/关联）→ skipConfirm:true，
@@ -1324,6 +1332,47 @@ function getCasePathColIndex() {
     _pathColCache.headers = headers;
     _pathColCache.ci = ci;
     return ci;
+}
+
+// F13 · 附件列索引：YAML/JSON `file_list`，CSV「附件」，同时兼容 `attachment` / `fileList`。
+var _attachmentColCache = { headers: null, ci: -1 };
+function getAttachmentColIndex() {
+    var headers = (S && S.data && S.data.headers) || [];
+    if (_attachmentColCache.headers === headers) return _attachmentColCache.ci;
+    var ci = -1;
+    var preferred = ['file_list', '附件', 'attachment', 'fileList'];
+    for (var p = 0; p < preferred.length && ci < 0; p++) {
+        ci = headers.indexOf(preferred[p]);
+    }
+    if (ci < 0) {
+        for (var i = 0; i < headers.length; i++) {
+            var h = String(headers[i]).toLowerCase();
+            if (h === 'file_list' || h === 'filelist' || h === 'attachment') { ci = i; break; }
+        }
+    }
+    _attachmentColCache.headers = headers;
+    _attachmentColCache.ci = ci;
+    return ci;
+}
+function isAttachmentCol(ci) {
+    return getAttachmentColIndex() === ci;
+}
+function parseAttachmentRecordsForUi(value) {
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string' && value.trim()) {
+        try {
+            var arr = JSON.parse(value.trim());
+            return Array.isArray(arr) ? arr : [];
+        } catch (_e) { return []; }
+    }
+    return [];
+}
+function formatAttachmentSummaryForUi(value) {
+    var records = parseAttachmentRecordsForUi(value);
+    if (!records.length) return '';
+    var first = records[0] || {};
+    var display = first.displayName || first.fileName || '未命名附件';
+    return records.length + ' 个附件：' + display;
 }
 
 // MBT 案例仅允许修改路径列；其它列（含 testcase_id 列）全部冻结。

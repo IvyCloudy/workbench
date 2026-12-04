@@ -48,6 +48,13 @@ function onCellDblClick(e) {
         showToast('testcase_id 列为系统列，不允许编辑', 'error');
         return;
     }
+    // F13 · 附件列：双击打开附件管理弹窗；必须在明细/数组列判断之前
+    if (typeof isAttachmentCol === 'function' && isAttachmentCol(ci) && typeof openAttachmentModal === 'function') {
+        e.preventDefault();
+        e.stopPropagation();
+        openAttachmentModal(ri, ci);
+        return;
+    }
     // 明细列：双击也打开弹窗，不进入编辑
     if (hasDetailRowsAtCol(ri, ci)) {
         e.preventDefault();

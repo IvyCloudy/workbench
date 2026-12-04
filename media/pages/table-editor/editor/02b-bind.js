@@ -863,6 +863,15 @@ function bindTable() {
             } catch (_err) { /* 聚焦失败降级为无操作 */ }
             return;
         }
+        // 2b-0) F13 · 附件列「管理」按钮：打开当前案例行的附件管理弹窗
+        var attachBtn = t.closest && t.closest('.xs-attach-manage');
+        if (attachBtn && typeof openAttachmentModal === 'function') {
+            e.stopPropagation();
+            var ari = parseInt(attachBtn.getAttribute('data-attach-row'), 10);
+            var aci = parseInt(attachBtn.getAttribute('data-attach-col'), 10);
+            openAttachmentModal(ari, aci);
+            return;
+        }
         // 2b) 明细链接（含已展开步骤的结构化块）：必须先于 cell click 处理
         var dlink = t.closest && t.closest('.xs-detail-link');
         if (!dlink) dlink = t.closest && t.closest('.xs-step-expanded');

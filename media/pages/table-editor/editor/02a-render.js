@@ -660,14 +660,25 @@ function _buildCellInner(ri, ci, v) {
         }
     }
     var isArrCol = (typeof isArrayCol === 'function') && isArrayCol(ci);
+    // F13 · 附件列：摘要 + 管理入口，不把 JSON 原文铺在表格里
+    var isAttachment = (typeof isAttachmentCol === 'function') && isAttachmentCol(ci);
+    var attachmentSummary = isAttachment ? formatAttachmentSummaryForUi(v) : '';
     // tooltip：展开模式 steps 子表格已内联展示，无需原生 tooltip 显示原始文本
     var titleAttr = '';
-    if (rawText && !(isDetail && S._stepsExpanded && (rawText.indexOf('【步骤描述】') === 0 || rawText.indexOf('【预期结果】') >= 0))) {
+    if (isAttachment) {
+        titleAttr = ' title="' + escapeHtml(attachmentSummary || '—') + '"';
+    } else if (rawText && !(isDetail && S._stepsExpanded && (rawText.indexOf('【步骤描述】') === 0 || rawText.indexOf('【预期结果】') >= 0))) {
         titleAttr = ' title="' + escapeHtml(rawText.replace(/\\n/g, '\n')) + '"';
     }
     var inner;
     var arrCellCls = '';
-    if (isDetail) {
+    if (isAttachment) {
+        inner = '<span class="xs-attach-summary">' + escapeHtml(attachmentSummary || '—') + '</span>'
+            + '<button type="button" class="xs-attach-manage" data-attach-row="' + ri + '" data-attach-col="' + ci + '"'
+            + ' title="上传 / 管理附件" aria-label="上传或管理附件">'
+            + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            + '</button>';
+    } else if (isDetail) {
         // 展开模式且内容为 steps 合并文本 → 四列内联子表格；否则显示为链接
         if (S._stepsExpanded && rawText && (rawText.indexOf('【步骤描述】') === 0 || rawText.indexOf('【预期结果】') >= 0)) {
             // 冻结判定（样例行整行 / MBT 行）：展开态下 steps 子表只读（steps 列非路径列）

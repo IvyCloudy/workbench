@@ -17,9 +17,16 @@
 import * as vscode from 'vscode';
 import * as http from 'http';
 import * as https from 'https';
+import * as fs from 'fs';
+import * as path from 'path';
 import { execFile } from 'child_process';
 import { readConfig } from './storage';
 import { TelemetryService } from '../utils/telemetry';
+import {
+    normalizeAttachmentRecords,
+    validateAttachmentCandidate,
+    type AttachmentRecord,
+} from '../utils/attachment';
 
 // 扩展上下文单例：编辑期/推送前校验（editValidationHandler / stepPreValidate / batchPreValidate）
 // 需调用 query-tco-path 接口，而该接口依赖 ExtensionContext 读取 apiUrl / authToken 等配置。
@@ -106,6 +113,81 @@ async function getApiBaseUrl(context: vscode.ExtensionContext): Promise<string> 
     // 去掉尾部斜杠
     while (url.endsWith('/')) url = url.slice(0, -1);
     return url;
+}
+
+// ============================================
+// 附件上传：multipart/form-data
+// ============================================
+
+/** 构造单个文件的 multipart body（纯函数，便于测试）。 */
+export function buildMultipartBody(
+    fieldName: string,
+    fileName: string,
+    fileBuffer: Buffer,
+    boundary: string,
+): Buffer {
+    const safeName = String(fileName || '').replace(/"/g, '');
+    const encoded = encodeURIComponent(fileName || '');
+    const head = Buffer.from(
+        `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="${fieldName}"; filename="${safeName}"; filename*=UTF-8''${encoded}\r\n` +
+        `Content-Type: application/octet-stream\r\n\r\n`,
+        'utf8',
+    );
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+    return Buffer.concat([head, fileBuffer, tail]);
+}
+
+/**
+ * 上传单个附件文件。
+ *
+ * - 成功判定：returnCode === 'SUC0000'（即使同时带 errorMsg 也按成功处理）
+ * - fileSize 统一转字符串；fileKey 原样保留
+ */
+export async function uploadAttachmentFile(filePath: string): Promise<AttachmentRecord> {
+    const context = getExtensionContext();
+    if (!context) throw new Error('附件上传服务尚未初始化，请重新打开编辑器');
+
+    const fileName = path.basename(filePath || '');
+    const started = Date.now();
+    try {
+        const stat = await fs.promises.stat(filePath);
+        if (!stat.isFile()) throw new Error('选择的附件不是文件');
+        const localError = validateAttachmentCandidate(fileName, stat.size);
+        if (localError) throw new Error(localError);
+
+        const fileBuffer = await fs.promises.readFile(filePath);
+        const boundary = `----XsAttachment${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+        const body = buildMultipartBody('file', fileName, fileBuffer, boundary);
+
+        const headers = await buildHeaders(context);
+        delete headers['Content-Type'];
+        headers['Content-Type'] = `multipart/form-data; boundary=${boundary}`;
+        const url = `${await getApiBaseUrl(context)}/api/v1/file-upload`;
+        const response = await makeRequest<any>('POST', url, headers, body, resolveTimeout(undefined, DEFAULT_TIMEOUT));
+        const data = response?.data || {};
+        if (data.returnCode !== 'SUC0000') {
+            throw new Error(String(data.errorMsg || '附件上传失败'));
+        }
+        if (!data.body) {
+            throw new Error('附件上传成功但未返回文件信息');
+        }
+        const [record] = normalizeAttachmentRecords([data.body]);
+        TelemetryService.sendTelemetryEvent('api.fileUpload.ok', {
+            returnCode: 'SUC0000',
+            costMs: String(Date.now() - started),
+            fileName: record.fileName,
+        });
+        return record;
+    } catch (err: any) {
+        const errorMessage = String(err?.message || err || '附件上传失败');
+        TelemetryService.sendTelemetryErrorEvent('api.fileUpload.fail', {
+            errorMessage: errorMessage.slice(0, 500),
+            costMs: String(Date.now() - started),
+            fileName,
+        });
+        throw new Error(errorMessage);
+    }
 }
 
 // ============================================
@@ -211,7 +293,7 @@ function makeRequest<T = any>(
     method: string,
     url: string,
     headers: Record<string, string>,
-    body?: string,
+    body?: string | Buffer,
     timeoutMs: number = DEFAULT_TIMEOUT
 ): Promise<HttpResponse<T>> {
     return new Promise((resolve, reject) => {
@@ -220,7 +302,8 @@ function makeRequest<T = any>(
 
         // 禁用 keep-alive，避免扩展宿主中复用陈旧 socket 导致 res 只触发 end 而不触发 data
         // 同时显式带上 Content-Length，明确 body 边界，规避某些中间层/服务端识别问题
-        const bodyBuffer = body ? Buffer.from(body, 'utf8') : undefined;
+        // Buffer 用于 multipart 上传：避免二进制内容被二次 UTF-8 编码破坏。
+        const bodyBuffer = Buffer.isBuffer(body) ? body : (body ? Buffer.from(body, 'utf8') : undefined);
         const finalHeaders: Record<string, string> = { ...headers, 'Connection': 'close' };
         if (bodyBuffer) finalHeaders['Content-Length'] = String(bodyBuffer.length);
 
@@ -255,7 +338,8 @@ function makeRequest<T = any>(
                 const status = res.statusCode || 0;
                 const bytes = Buffer.byteLength(data, 'utf8');
                 const declaredLen = parseInt(String(res.headers['content-length'] || '0'), 10) || 0;
-                if (bytes === 0 && status >= 200 && status < 300 && declaredLen > 0) {
+                // 二进制 multipart 不做 curl 兜底：curlRequest 只接受字符串 body，重复写入会破坏文件字节。
+                if (bytes === 0 && status >= 200 && status < 300 && declaredLen > 0 && !Buffer.isBuffer(body)) {
                     console.warn('[makeRequest][fallback] Node http body 为空但服务端声明 content-length=%d，改用 curl 重试 url=%s',
                         declaredLen, url);
                     try {

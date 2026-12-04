@@ -29,7 +29,13 @@ import { showSaveResult, showPushErrorModal, showModal } from '../utils/message'
 import { reportDeleteResult, buildDeleteFailures, postDeleteRowsResult } from '../utils/deleteFeedback';
 import type { PushFailure } from '../utils/message';
 import { syncDeletedRows } from '../utils/deletedRowsStore';
-import { confirmDeleteTestCase } from '../services/http';
+import { confirmDeleteTestCase, uploadAttachmentFile } from '../services/http';
+import {
+    validateAttachmentCandidate,
+    attachmentBaseName,
+    type AttachmentRecord,
+    type AttachmentUploadFailure,
+} from '../utils/attachment';
 import { BaseEditorProvider } from '../providers/BaseEditorProvider';
 import { TelemetryService } from '../utils/telemetry';
 import { caseDeletionTelemetryProps } from '../utils/telemetryProps';
@@ -86,6 +92,8 @@ function buildHandlers(): Record<string, Handler> {
         deleteRows: handleDeleteRows,
         deleteRowsLocalOnly: handleDeleteRowsLocalOnly,
         confirmDeleteRows: handleConfirmDeleteRows,
+        chooseAttachmentFiles: handleChooseAttachmentFiles,
+        uploadAttachmentFiles: handleUploadAttachmentFiles,
         preValidateGateResponse: handlePreValidateGateResponse,
         runFormatValidation: handleRunFormatValidation,
         telemetry: handleTelemetry,
@@ -103,6 +111,105 @@ async function handleTelemetry(msg: any, _ctx: EditorMsgCtx): Promise<void> {
     if (!eventName || typeof eventName !== 'string') return;
     const properties = (msg?.properties && typeof msg.properties === 'object') ? msg.properties : {};
     TelemetryService.sendTelemetryEvent(eventName, properties);
+}
+
+/** ============ 案例附件上传 ============ */
+
+function postAttachmentFrame(ctx: EditorMsgCtx, type: string, payload: Record<string, any>): void {
+    ctx.webviewPanel.webview.postMessage({ type, ...payload });
+}
+
+/**
+ * 逐文件上传附件并回传进度 / 结果。
+ * 成功项写入案例由 webview 负责；扩展端只负责上传与返回归一化后的记录。
+ */
+async function runAttachmentUploads(
+    filePaths: string[],
+    ctx: EditorMsgCtx,
+    requestId: string,
+): Promise<void> {
+    const items: AttachmentRecord[] = [];
+    const failures: AttachmentUploadFailure[] = [];
+    const total = filePaths.length;
+    TelemetryService.sendTelemetryEvent('editor.attachmentUpload.init', {
+        requestId,
+        count: String(total),
+    });
+
+    for (let i = 0; i < total; i++) {
+        const filePath = filePaths[i];
+        const fileName = attachmentBaseName(filePath);
+        postAttachmentFrame(ctx, 'attachmentUploadProgress', {
+            requestId, current: i + 1, total, fileName, status: 'uploading',
+        });
+        const localError = validateAttachmentCandidate(fileName);
+        if (localError) {
+            failures.push({ fileName, filePath, message: localError });
+            postAttachmentFrame(ctx, 'attachmentUploadProgress', {
+                requestId, current: i + 1, total, fileName, status: 'error', message: localError,
+            });
+            continue;
+        }
+        try {
+            const record = await uploadAttachmentFile(filePath);
+            // displayName 仅用于表格/弹窗展示原始文件名，推送 payload 由 mapper 归一化后只保留三字段。
+            items.push({ ...record, displayName: fileName });
+            postAttachmentFrame(ctx, 'attachmentUploadProgress', {
+                requestId, current: i + 1, total, fileName, status: 'success',
+            });
+        } catch (err: any) {
+            const message = String(err?.message || err || '附件上传失败');
+            failures.push({ fileName, filePath, message });
+            postAttachmentFrame(ctx, 'attachmentUploadProgress', {
+                requestId, current: i + 1, total, fileName, status: 'error', message,
+            });
+        }
+    }
+
+    const ok = failures.length === 0 && items.length > 0;
+    postAttachmentFrame(ctx, 'attachmentUploadResult', {
+        requestId, ok, canceled: false, items, failures,
+    });
+    TelemetryService.sendTelemetryEvent(
+        failures.length === 0 ? 'editor.attachmentUpload.synced' : 'editor.attachmentUpload.partial',
+        {
+            requestId,
+            count: String(total),
+            successCount: String(items.length),
+            failCount: String(failures.length),
+        },
+    );
+}
+
+/** webview 点击「选择文件」：扩展端弹原生文件选择框后逐文件全部上传。 */
+async function handleChooseAttachmentFiles(msg: any, ctx: EditorMsgCtx): Promise<void> {
+    const requestId = typeof msg?.data?.requestId === 'string' ? msg.data.requestId : '';
+    const selection = await vscode.window.showOpenDialog({
+        canSelectMany: true,
+        openLabel: '选择附件',
+    });
+    if (!selection || selection.length === 0) {
+        postAttachmentFrame(ctx, 'attachmentUploadResult', {
+            requestId, ok: false, canceled: true, items: [], failures: [],
+        });
+        return;
+    }
+    await runAttachmentUploads(selection.map(uri => uri.fsPath), ctx, requestId);
+}
+
+/** webview 对失败项点击「重试」：直接用上次的本地路径重新上传。 */
+async function handleUploadAttachmentFiles(msg: any, ctx: EditorMsgCtx): Promise<void> {
+    const requestId = typeof msg?.data?.requestId === 'string' ? msg.data.requestId : '';
+    const filePaths: string[] = Array.isArray(msg?.data?.filePaths)
+        ? msg.data.filePaths.map((x: any) => String(x)).filter(Boolean)
+        : [];
+    if (filePaths.length === 0) {
+        postAttachmentFrame(ctx, 'attachmentUploadResult', {
+            requestId, ok: false, canceled: true, items: [], failures: [],
+        });
+        return;
+    }
+    await runAttachmentUploads(filePaths, ctx, requestId);
 }
 
 /**

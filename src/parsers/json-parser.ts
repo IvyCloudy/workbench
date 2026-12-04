@@ -17,6 +17,7 @@ import { createLogger } from '../utils/logger';
 import * as path from 'path';
 import { TelemetryService } from '../utils/telemetry';
 import { buildErrorProps, extractErrorLocation, detectParseSource } from '../services/utils';
+import { isAttachmentFieldName, normalizeAttachmentRecords } from '../utils/attachment';
 
 const log = createLogger('JSON');
 
@@ -64,7 +65,9 @@ export class JsonFileParser implements FileParser {
                 headers = this.collectTopLevelKeys(collection);
                 rows = collection.map(item => {
                     if (typeof item !== 'object' || item === null) return headers.map(() => '');
-                    return headers.map(h => this.formatCellValue((item as any)[h]));
+                    return headers.map(h => isAttachmentFieldName(h)
+                        ? this.formatAttachmentCellValue((item as any)[h])
+                        : this.formatCellValue((item as any)[h]));
                 });
             } else {
                 headers = this.collectAllPaths(collection);
@@ -168,6 +171,15 @@ export class JsonFileParser implements FileParser {
                 // 顶层 key 模式：逐列处理，detail 列走 reconstructDetail，其余列尝试 JSON.parse 还原
                 const record: any = {};
                 headers.forEach((h, i) => {
+                    // F13 · 附件字段按对象数组写回，不走 detailTable / 普通字符串路径。
+                    if (isAttachmentFieldName(h)) {
+                        try {
+                            record[h] = normalizeAttachmentRecords(row[i]);
+                        } catch {
+                            record[h] = row[i] === '' || row[i] == null ? [] : row[i];
+                        }
+                        return;
+                    }
                     const dt = tablesByField.get(h);
                     if (dt && dt.rowGroups) {
                         const editedRows: string[][] = dt.rowGroups[rowIdx] || [];
@@ -243,6 +255,8 @@ export class JsonFileParser implements FileParser {
         data.forEach(item => {
             if (!item || typeof item !== 'object') return;
             for (const key of Object.keys(item)) {
+                // F13 · 附件对象数组归案例字段处理，不生成 detailTable。
+                if (isAttachmentFieldName(key)) continue;
                 const val = (item as any)[key];
                 const isObjArr = Array.isArray(val) && val.length > 0 && typeof val[0] === 'object' && val[0] !== null;
                 const isObj = val && typeof val === 'object' && !Array.isArray(val);
@@ -533,6 +547,13 @@ export class JsonFileParser implements FileParser {
         return Array.from(allPaths).sort((a, b) => depthOf(a) - depthOf(b));
     }
 
+    /** F13 · 附件单元格：对象数组输出 JSON 字符串，空值输出 ''。 */
+    private formatAttachmentCellValue(value: any): string {
+        if (value === null || value === undefined || value === '') return '';
+        if (typeof value === 'string') return value;
+        try { return JSON.stringify(value); } catch { return ''; }
+    }
+
     private getNestedValue(obj: any, path: string): string {
         if (!path || path === 'value') {
             if (Array.isArray(obj)) {
@@ -549,6 +570,8 @@ export class JsonFileParser implements FileParser {
             if (val === null || val === undefined) return '';
             val = val[k];
         }
+        // F13 · 路径展开模式下附件字段也要保持 JSON 单元格形态。
+        if (isAttachmentFieldName(keys[keys.length - 1])) return this.formatAttachmentCellValue(val);
         return this.formatCellValue(val);
     }
 

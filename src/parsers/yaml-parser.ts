@@ -21,6 +21,7 @@ import { createLogger } from '../utils/logger';
 import * as path from 'path';
 import { TelemetryService } from '../utils/telemetry';
 import { buildErrorProps, extractErrorLocation, detectParseSource } from '../services/utils';
+import { isAttachmentFieldName, normalizeAttachmentRecords } from '../utils/attachment';
 
 const log = createLogger('YAML');
 
@@ -226,6 +227,16 @@ export class YamlFileParser implements FileParser {
                 origRecord = originalData[rowIdx];
             }
             headers.forEach((h, i) => {
+                // F13 · 附件是案例字段，不是通用对象数组明细表；始终按附件数组归一化写回。
+                // 避免前端 JSON 字符串被当成普通字符串，或被 detailTable 逻辑覆盖成 "[object Object]"。
+                if (isAttachmentFieldName(h)) {
+                    try {
+                        record[h] = normalizeAttachmentRecords(row[i]);
+                    } catch {
+                        record[h] = row[i] === '' || row[i] == null ? [] : row[i];
+                    }
+                    return;
+                }
                 const dt = tablesByField.get(h);
                 if (dt && dt.rowGroups) {
                     // 取真实匹配源记录上的明细字段值；未匹配到则传 undefined，
@@ -430,7 +441,12 @@ export class YamlFileParser implements FileParser {
             if (item && typeof item === 'object') {
                 const cells: any = {};
                 headers.forEach((h, ci) => {
-                    cells[ci] = { text: this.formatCellValue(item[h]) };
+                    // 附件字段在表格中保持 JSON 字符串形态，供前端附件渲染/编辑直接消费。
+                    cells[ci] = {
+                        text: isAttachmentFieldName(h)
+                            ? this.formatAttachmentCellValue(item[h])
+                            : this.formatCellValue(item[h]),
+                    };
                 });
                 rows[ri + 1] = { cells };
             }
@@ -459,6 +475,8 @@ export class YamlFileParser implements FileParser {
             if (!item || typeof item !== 'object') continue;
             for (const key of Object.keys(item)) {
                 if (detailFields.has(key)) continue;
+                // F13 · 附件对象数组归案例字段处理，不生成 detailTable。
+                if (isAttachmentFieldName(key)) continue;
                 const val = (item as any)[key];
                 if (Array.isArray(val)) {
                     if (val.length > 0 && typeof val[0] === 'object' && val[0] !== null) {
@@ -680,6 +698,13 @@ export class YamlFileParser implements FileParser {
     // ============================================
     // 格式化辅助
     // ============================================
+
+    /** F13 · 附件单元格：对象数组输出 JSON 字符串，空值输出 ''。 */
+    private formatAttachmentCellValue(value: any): string {
+        if (value === null || value === undefined || value === '') return '';
+        if (typeof value === 'string') return value;
+        try { return JSON.stringify(value); } catch { return ''; }
+    }
 
     private formatCellValue(value: any): string {
         if (value === null || value === undefined) return '';

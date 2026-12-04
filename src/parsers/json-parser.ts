@@ -219,7 +219,20 @@ export class JsonFileParser implements FileParser {
                     return record;
                 }
             }
-            return this.unflattenRow(headers, row);
+            const record = this.unflattenRow(headers, row);
+            // 路径展开模式也要剔除旧附件记录里的 displayName，
+            // 与顶层 key 模式的 normalizeAttachmentRecords 口径保持一致。
+            if (record && typeof record === 'object') {
+                Object.keys(record).forEach(key => {
+                    if (!isAttachmentFieldName(key)) return;
+                    const raw = (record as any)[key];
+                    if (raw == null || raw === '') return;
+                    try {
+                        (record as any)[key] = normalizeAttachmentRecords(raw);
+                    } catch { /* 保留原值，交由预校验提示 */ }
+                });
+            }
+            return record;
         });
 
         // 序列化输出：

@@ -129,7 +129,7 @@ function mapAttachmentsToPayload(
     if (raw == null || raw === '') return undefined;
     try {
         const records = normalizeAttachmentRecords(raw);
-        // 推送 payload 只保留接口约定的三字段，displayName 仅本地展示用。
+        // 推送 payload 使用接口约定的三字段；normalizeAttachmentRecords 已剔除旧 displayName。
         return records.length > 0
             ? records.map(r => ({ fileName: r.fileName, fileKey: r.fileKey, fileSize: r.fileSize }))
             : undefined;

@@ -3,6 +3,9 @@
  * 覆盖本地限制、记录归一化、推送映射、合法性校验与 multipart 构造。
  */
 import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
 import {
     attachmentExtension,
     normalizeAttachmentRecords,
@@ -132,7 +135,7 @@ describe('F13 · 附件合法性校验', () => {
         expect(failuresByKind['attachmentInvalid']).toBeUndefined();
     });
 
-    it('保留原始展示名且不会再触发附件校验失败', () => {
+    it('旧附件记录中的 displayName 被剔除，展示统一用 fileName', () => {
         const rows = [{
             testcase_id: TS_ID,
             name: '案例 A',
@@ -148,6 +151,57 @@ describe('F13 · 附件合法性校验', () => {
         }];
         const { failuresByKind } = runValidators(rows as any, (i: number) => i + 1);
         expect(failuresByKind['attachmentInvalid']).toBeUndefined();
-        expect(normalizeAttachmentRecords(rows[0].file_list)[0].displayName).toBe('test copy_副本.json');
+        expect(normalizeAttachmentRecords(rows[0].file_list)[0]).toEqual({
+            fileName: 'e84b3886fa1cb224cab48f3fc605f020.json',
+            fileKey: 'K+/=',
+            fileSize: '83',
+        });
+    });
+});
+
+describe('F13 · webview 附件列表归一化', () => {
+    const coreSource = fs.readFileSync(
+        path.resolve(__dirname, '../../media/pages/table-editor/editor/01-core.js'),
+        'utf8',
+    );
+    const start = coreSource.indexOf('function parseAttachmentRecordsForUiStrict');
+    const end = coreSource.indexOf('// MBT 案例仅允许修改路径列');
+    const sandbox = { console: { error: () => {} } };
+    vm.runInNewContext(
+        coreSource.slice(start, end)
+        + '\nglobalThis.__attachmentUi = { parseAttachmentRecordsForUiStrict, normalizeAttachmentRecordsForUi, formatAttachmentSummaryForUi };',
+        sandbox,
+    );
+    const ui = (sandbox as any).__attachmentUi;
+
+    it('过滤旧数据里的空记录，只展示合法附件', () => {
+        const raw = JSON.stringify([
+            {}, '', { fileName: '缺字段.png' },
+            {
+                fileName: '关联样例_login.yaml',
+                fileKey: 'K+/=',
+                fileSize: 459044,
+                displayName: '旧展示名.yaml',
+            },
+        ]);
+        expect(ui.formatAttachmentSummaryForUi(raw)).toBe('1 个附件：关联样例_login.yaml');
+    });
+
+    it('区分合法空数组与解析失败', () => {
+        expect(ui.parseAttachmentRecordsForUiStrict('[]').ok).toBe(true);
+        expect(ui.parseAttachmentRecordsForUiStrict('not json').ok).toBe(false);
+        expect(ui.parseAttachmentRecordsForUiStrict('{}').ok).toBe(false);
+    });
+
+    it('识别 attachments 列别名', () => {
+        const colStart = coreSource.indexOf('var _attachmentColCache');
+        const colEnd = coreSource.indexOf('// 列结构变更');
+        const colSandbox = { S: { data: { headers: ['名称', 'attachments'] } } };
+        vm.runInNewContext(
+            coreSource.slice(colStart, colEnd)
+            + '\nglobalThis.__getAttachmentColIndex = getAttachmentColIndex;',
+            colSandbox,
+        );
+        expect((colSandbox as any).__getAttachmentColIndex()).toBe(1);
     });
 });

@@ -13,7 +13,7 @@ function _attachmentState() {
             ri: -1, ci: -1,
             items: [], failures: [],
             requestId: '', uploading: false, timer: null,
-            progressCurrent: 0, progressTotal: 0, progressName: '',
+            progressCurrent: 0, progressTotal: 0, progressName: '', progressMessage: '',
         };
     }
     return S._attachmentModal;
@@ -24,16 +24,21 @@ function openAttachmentModal(ri, ci) {
         if (typeof showToast === 'function') showToast('仅案例文件支持附件上传', 'error');
         return;
     }
+    if (typeof isFrozenRow === 'function' && isFrozenRow(ri, ci)) {
+        if (typeof showToast === 'function') showToast(frozenToastText(ri), 'error');
+        return;
+    }
     var st = _attachmentState();
     st.ri = ri;
     st.ci = ci;
-    st.items = parseAttachmentRecordsForUi(S.data.rows[ri] && S.data.rows[ri][ci]);
+    st.items = _readCellAttachmentRecords() || [];
     st.failures = [];
     st.requestId = '';
     st.uploading = false;
     st.progressCurrent = 0;
     st.progressTotal = 0;
     st.progressName = '';
+    st.progressMessage = '';
     if (st.timer) { clearTimeout(st.timer); st.timer = null; }
     renderAttachmentModal();
     var modal = document.getElementById('attachmentModal');
@@ -45,12 +50,66 @@ function closeAttachmentModal() {
     if (modal) modal.classList.remove('show');
 }
 
+/**
+ * 读取当前弹窗对应单元格的附件记录。
+ *
+ * 返回 null 表示「单元格有值但解析不出数组」——必须与「确实没有附件（[]）」区分开：
+ * 若把解析失败当成 []，接下来 concat 新附件整体写回，就会把原有附件覆盖掉。
+ * 解析成功时统一归一化，过滤掉旧数据里混入的空记录，避免弹窗出现多条「未命名附件」。
+ */
+function _readCellAttachmentRecords() {
+    var st = _attachmentState();
+    var row = (S.data && S.data.rows && S.data.rows[st.ri]) || [];
+    var raw = row[st.ci];
+    if (raw == null || raw === '') return [];
+    if (Array.isArray(raw)) return normalizeAttachmentRecordsForUi(raw);
+    if (typeof raw === 'string' && !raw.trim()) return [];
+    var parsed = parseAttachmentRecordsForUiStrict(raw);
+    if (!parsed.ok) {
+        console.error('[attachment] 附件单元格 JSON 解析失败，原值=', raw, parsed.error);
+        return null;
+    }
+    return normalizeAttachmentRecordsForUi(parsed.records);
+}
+
 function _attachmentCaseName(ri) {
     var headers = (S.data && S.data.headers) || [];
     var row = (S.data && S.data.rows && S.data.rows[ri]) || [];
     var ci = headers.indexOf('name');
     if (ci < 0) ci = headers.indexOf('名称');
     return ci >= 0 && row[ci] != null ? String(row[ci]) : '';
+}
+
+var ATTACH_ICON_DELETE = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+var ATTACH_ICON_RETRY = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>';
+var ATTACH_ICON_REMOVE = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M6 6l12 12M18 6L6 18"/></svg>';
+var ATTACH_ICON_OK = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M5 13l4 4L19 7"/></svg>';
+var ATTACH_ICON_FAIL = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+function _attachmentStatusIcon(kind, label, icon) {
+    var tip = escapeHtml(label);
+    return '<span class="xs-attachment-status ' + kind + '" role="img" title="' + tip
+        + '" aria-label="' + tip + '">' + icon + '</span>';
+}
+
+function _formatAttachmentSizeKb(value) {
+    if (value == null || value === '') return '';
+    var bytes = Number(value);
+    if (!isFinite(bytes) || bytes < 0) return '';
+    return (bytes / 1024).toFixed(1) + ' KB';
+}
+
+function _attachmentIconButton(action, idx, label, icon, danger) {
+    var cls = 'xs-btn xs-attach-mini xs-attach-icon' + (danger ? ' danger' : '');
+    var tip = escapeHtml(label);
+    return '<button type="button" class="' + cls + '" data-attach-action="' + action
+        + '" data-attach-idx="' + idx + '" title="' + tip + '" aria-label="' + tip + '">'
+        + icon + '</button>';
 }
 
 function renderAttachmentModal() {
@@ -69,19 +128,19 @@ function renderAttachmentModal() {
     }
     st.items.forEach(function (item, idx) {
         html += '<div class="xs-attachment-item">'
-            + '<span class="xs-attachment-name">' + escapeHtml(String(item.displayName || item.fileName || '未命名附件')) + '</span>'
-            + '<span class="xs-attachment-size">' + escapeHtml(String(item.fileSize || '')) + ' B</span>'
-            + '<span class="xs-attachment-status ok">已上传</span>'
-            + '<button type="button" class="xs-btn xs-attach-mini" data-attach-action="remove-item" data-attach-idx="' + idx + '">删除</button>'
+            + '<span class="xs-attachment-name">' + escapeHtml(String(item.fileName || '附件数据异常')) + '</span>'
+            + '<span class="xs-attachment-size">' + escapeHtml(_formatAttachmentSizeKb(item.fileSize)) + '</span>'
+            + _attachmentStatusIcon('ok', '已上传', ATTACH_ICON_OK)
+            + _attachmentIconButton('remove-item', idx, '删除附件', ATTACH_ICON_DELETE, true)
             + '</div>';
     });
     st.failures.forEach(function (failure, idx) {
         html += '<div class="xs-attachment-item failed">'
             + '<span class="xs-attachment-name">' + escapeHtml(String(failure.fileName || '未知文件')) + '</span>'
             + '<span class="xs-attachment-msg">' + escapeHtml(String(failure.message || '上传失败')) + '</span>'
-            + '<span class="xs-attachment-status err">未写入</span>'
-            + '<button type="button" class="xs-btn xs-attach-mini" data-attach-action="retry" data-attach-idx="' + idx + '">重试</button>'
-            + '<button type="button" class="xs-btn xs-attach-mini" data-attach-action="remove-failure" data-attach-idx="' + idx + '">移除</button>'
+            + _attachmentStatusIcon('err', '未写入', ATTACH_ICON_FAIL)
+            + (failure.filePath ? _attachmentIconButton('retry', idx, '重试上传', ATTACH_ICON_RETRY, false) : '')
+            + _attachmentIconButton('remove-failure', idx, '移除失败项', ATTACH_ICON_REMOVE, true)
             + '</div>';
     });
     list.innerHTML = html;
@@ -106,12 +165,18 @@ function _renderAttachmentProgress() {
     if (!box) return;
     if (!st.uploading || !st.progressTotal) {
         box.style.display = 'none';
+        if (box.classList) box.classList.remove('error');
         box.textContent = '';
         return;
     }
     box.style.display = 'block';
+    if (box.classList) {
+        if (st.progressMessage) box.classList.add('error');
+        else box.classList.remove('error');
+    }
     box.textContent = '上传中：' + st.progressCurrent + ' / ' + st.progressTotal
-        + (st.progressName ? '  ' + st.progressName : '');
+        + (st.progressName ? '  ' + st.progressName : '')
+        + (st.progressMessage ? ' · ' + st.progressMessage : '');
 }
 
 function _writeAttachmentsToCell(records) {
@@ -120,7 +185,9 @@ function _writeAttachmentsToCell(records) {
     if (!row) return;
     // 统一存 JSON 字符串：YAML/JSON 解析器会按原始字段类型还原成对象数组，CSV 直接落 JSON 文本。
     // 直接写对象数组会被部分保存路径 String() 成 "[object Object]"。
-    row[st.ci] = JSON.stringify(records);
+    var nextRaw = JSON.stringify(records);
+    if (row[st.ci] !== nextRaw && typeof pushHistory === 'function') pushHistory();
+    row[st.ci] = nextRaw;
     // HighlightModel.touchModified 的第一参数是全局 S，不是行号。
     if (typeof HighlightModel !== 'undefined' && HighlightModel && typeof HighlightModel.touchModified === 'function') {
         HighlightModel.touchModified(S, st.ri, st.ci);
@@ -147,6 +214,7 @@ function requestAttachmentUpload(filePaths) {
     st.progressCurrent = 0;
     st.progressTotal = Array.isArray(filePaths) ? filePaths.length : 0;
     st.progressName = '';
+    st.progressMessage = '';
     renderAttachmentModal();
 
     if (Array.isArray(filePaths) && filePaths.length > 0) {
@@ -177,6 +245,7 @@ function onAttachmentUploadProgress(m) {
     st.progressCurrent = Number(m.current) || st.progressCurrent;
     st.progressTotal = Number(m.total) || st.progressTotal;
     st.progressName = String(m.fileName || '');
+    st.progressMessage = m.status === 'error' ? String(m.message || '') : '';
     _renderAttachmentProgress();
 }
 
@@ -195,12 +264,36 @@ function onAttachmentUploadResult(m) {
     var items = Array.isArray(m.items) ? m.items : [];
     var failures = Array.isArray(m.failures) ? m.failures : [];
     var writeFailed = false;
+    var blockedByUnparsable = false;
+    var blockedByInvalidItems = false;
+    var normalizedItems = [];
+    var invalidItems = [];
+    items.forEach(function (item) {
+        var normalized = normalizeAttachmentRecordsForUi([item]);
+        if (normalized.length) normalizedItems.push(normalized[0]);
+        else invalidItems.push(item);
+    });
     try {
         if (items.length > 0) {
-            var current = parseAttachmentRecordsForUi(S.data.rows[st.ri] && S.data.rows[st.ci]);
-            var next = current.concat(items);
-            _writeAttachmentsToCell(next);
-            st.items = next;
+            var current = _readCellAttachmentRecords();
+            if (current === null) {
+                // 原单元格内容无法解析成附件数组：继续写就等于用新附件覆盖旧数据，必须中止并提示。
+                blockedByUnparsable = true;
+            } else if (normalizedItems.length > 0) {
+                var next = current.concat(normalizedItems);
+                _writeAttachmentsToCell(next);
+                st.items = next;
+            }
+        }
+        if (invalidItems.length > 0) {
+            blockedByInvalidItems = true;
+            st.failures = st.failures.concat(invalidItems.map(function (item) {
+                return {
+                    fileName: String((item && (item.fileName || item.displayName)) || '未知文件'),
+                    filePath: '',
+                    message: '上传结果记录格式异常，未写入案例',
+                };
+            }));
         }
         if (failures.length > 0) st.failures = st.failures.concat(failures);
     } catch (err) {
@@ -210,9 +303,11 @@ function onAttachmentUploadResult(m) {
     renderAttachmentModal();
 
     if (typeof showToast === 'function') {
-        if (writeFailed) showToast('附件已上传但写入案例失败，请重试', 'error');
-        else if (items.length > 0 && failures.length === 0) showToast('附件上传成功，已写入案例', 'success');
-        else if (items.length > 0) showToast('部分附件上传成功，失败项可重试', 'info');
+        if (blockedByUnparsable) showToast('原附件数据无法解析，已中止写入以免覆盖，请刷新后重试', 'error');
+        else if (blockedByInvalidItems) showToast(normalizedItems.length ? '部分附件数据格式异常，未写入案例，请重试' : '附件已上传但数据格式异常，未写入案例，请重试', 'error');
+        else if (writeFailed) showToast('附件已上传但写入案例失败，请重试', 'error');
+        else if (normalizedItems.length > 0 && failures.length === 0) showToast('附件上传成功，已写入案例', 'success');
+        else if (normalizedItems.length > 0) showToast('部分附件上传成功，失败项可重试', 'info');
         else showToast('附件上传失败，请检查失败原因', 'error');
     }
 }
@@ -236,7 +331,11 @@ function onAttachmentUploadResult(m) {
             var st = _attachmentState();
             if (isNaN(idx)) return;
             if (action === 'remove-item') {
-                var records = parseAttachmentRecordsForUi(S.data.rows[st.ri] && S.data.rows[st.ci]);
+                var records = _readCellAttachmentRecords();
+                if (records === null) {
+                    if (typeof showToast === 'function') showToast('原附件数据无法解析，请刷新后重试', 'error');
+                    return;
+                }
                 if (idx >= 0 && idx < records.length) {
                     records.splice(idx, 1);
                     _writeAttachmentsToCell(records);

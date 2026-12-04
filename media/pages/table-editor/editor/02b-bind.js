@@ -869,6 +869,10 @@ function bindTable() {
             e.stopPropagation();
             var ari = parseInt(attachBtn.getAttribute('data-attach-row'), 10);
             var aci = parseInt(attachBtn.getAttribute('data-attach-col'), 10);
+            if (typeof isFrozenRow === 'function' && isFrozenRow(ari, aci)) {
+                if (typeof showToast === 'function') showToast(frozenToastText(ari), 'error');
+                return;
+            }
             openAttachmentModal(ari, aci);
             return;
         }

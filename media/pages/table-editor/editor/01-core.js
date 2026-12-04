@@ -201,6 +201,8 @@ function _isAnyModalOpen() {
         if (typeof isXsPromptOpen === 'function' && isXsPromptOpen()) return true;
         if (typeof isDetailModalOpen === 'function' && isDetailModalOpen()) return true;
         if (typeof isArrayCellEditorOpen === 'function' && isArrayCellEditorOpen()) return true;
+        var attachmentModal = document.getElementById('attachmentModal');
+        if (attachmentModal && attachmentModal.classList.contains('show')) return true;
     } catch (_) {}
     return false;
 }
@@ -1318,10 +1320,10 @@ function isMbtRow(ri) {
 }
 
 // 路径列索引：与后端 CASE_PATH_COLUMN_ALIASES = ['path','路径'] 对齐，精确优先、大小写兜底。
-var _pathColCache = { headers: null, ci: -1 };
+var _pathColCache = { headers: null, len: -1, ci: -1 };
 function getCasePathColIndex() {
     var headers = (S && S.data && S.data.headers) || [];
-    if (_pathColCache.headers === headers) return _pathColCache.ci;
+    if (_pathColCache.headers === headers && _pathColCache.len === headers.length) return _pathColCache.ci;
     var ci = headers.indexOf('path');
     if (ci < 0) ci = headers.indexOf('路径');
     if (ci < 0) {
@@ -1330,48 +1332,103 @@ function getCasePathColIndex() {
         }
     }
     _pathColCache.headers = headers;
+    _pathColCache.len = headers.length;
     _pathColCache.ci = ci;
     return ci;
 }
 
 // F13 · 附件列索引：YAML/JSON `file_list`，CSV「附件」，同时兼容 `attachment` / `fileList`。
-var _attachmentColCache = { headers: null, ci: -1 };
+var _attachmentColCache = { headers: null, len: -1, ci: -1 };
 function getAttachmentColIndex() {
     var headers = (S && S.data && S.data.headers) || [];
-    if (_attachmentColCache.headers === headers) return _attachmentColCache.ci;
+    // 缓存需同时校验引用与列数：insertCol/deleteCol 是就地 splice 同一个 headers 数组，
+    // 只比对引用会让「新增 file_list 列」读回旧索引（-1），附件列的渲染/双击入口全部失效，
+    // 表现就是上传没反应、刷新后才生效。重命名不改列数，故另由 invalidateColumnIndexCaches 兜底。
+    if (_attachmentColCache.headers === headers && _attachmentColCache.len === headers.length) {
+        return _attachmentColCache.ci;
+    }
     var ci = -1;
-    var preferred = ['file_list', '附件', 'attachment', 'fileList'];
+    var preferred = ['file_list', '附件', 'attachment', 'attachments', 'fileList'];
     for (var p = 0; p < preferred.length && ci < 0; p++) {
         ci = headers.indexOf(preferred[p]);
     }
     if (ci < 0) {
         for (var i = 0; i < headers.length; i++) {
             var h = String(headers[i]).toLowerCase();
-            if (h === 'file_list' || h === 'filelist' || h === 'attachment') { ci = i; break; }
+            if (h === 'file_list' || h === 'filelist' || h === 'attachment' || h === 'attachments') { ci = i; break; }
         }
     }
     _attachmentColCache.headers = headers;
+    _attachmentColCache.len = headers.length;
     _attachmentColCache.ci = ci;
     return ci;
+}
+// 列结构变更（增 / 删 / 重命名）后必须显式失效列索引缓存：重命名不改变列数，
+// 只靠上面的列数校验无法感知，会导致把某列改名为「附件」后依旧没有上传入口。
+function invalidateColumnIndexCaches() {
+    _attachmentColCache.headers = null;
+    _attachmentColCache.len = -1;
+    _attachmentColCache.ci = -1;
+    // 路径列索引同属「按列名定位 + 引用缓存」，一并失效，避免新增/重命名后取到旧索引。
+    _pathColCache.headers = null;
+    _pathColCache.len = -1;
+    _pathColCache.ci = -1;
 }
 function isAttachmentCol(ci) {
     return getAttachmentColIndex() === ci;
 }
-function parseAttachmentRecordsForUi(value) {
-    if (Array.isArray(value)) return value;
-    if (typeof value === 'string' && value.trim()) {
+/**
+ * 严格解析附件单元格：区分「解析失败」与「合法空数组」。
+ * 上传写入必须能识别前者，否则会把新附件拼到无法解析的旧值后面，造成数据丢失。
+ */
+function parseAttachmentRecordsForUiStrict(value) {
+    if (Array.isArray(value)) return { ok: true, records: value };
+    if (typeof value === 'string') {
+        var text = value.trim();
+        if (!text) return { ok: true, records: [] };
         try {
-            var arr = JSON.parse(value.trim());
-            return Array.isArray(arr) ? arr : [];
-        } catch (_e) { return []; }
+            var arr = JSON.parse(text);
+            return Array.isArray(arr) ? { ok: true, records: arr } : { ok: false, records: [], error: new Error('附件数据不是数组') };
+        } catch (_e) {
+            return { ok: false, records: [], error: _e };
+        }
     }
-    return [];
+    return { ok: true, records: [] };
+}
+
+/**
+ * 与扩展端 normalizeAttachmentRecords 保持同一字段口径：
+ * 只保留 fileName / fileKey / fileSize 齐全的附件记录。
+ * 旧数据里混入的空对象、空字符串等不能参与展示与 concat，
+ * 否则弹窗会出现多条「未命名附件」。旧数据中的 displayName 一律剔除，展示统一用 fileName。
+ */
+function normalizeAttachmentRecordsForUi(records) {
+    if (!Array.isArray(records)) return [];
+    var normalized = [];
+    for (var i = 0; i < records.length; i++) {
+        var raw = records[i];
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+        var fileName = String(raw.fileName == null ? '' : raw.fileName).trim();
+        var fileKey = raw.fileKey == null ? '' : String(raw.fileKey);
+        var fileSize = String(raw.fileSize == null ? '' : raw.fileSize).trim();
+        if (!fileName || !fileKey || !/^\d+$/.test(fileSize)) continue;
+        normalized.push({ fileName: fileName, fileKey: fileKey, fileSize: fileSize });
+    }
+    return normalized;
+}
+
+function parseAttachmentRecordsForUi(value) {
+    var parsed = parseAttachmentRecordsForUiStrict(value);
+    if (!parsed.ok) {
+        console.error('[attachment] 附件单元格 JSON 解析失败，原值=', value, parsed.error);
+    }
+    return normalizeAttachmentRecordsForUi(parsed.records);
 }
 function formatAttachmentSummaryForUi(value) {
     var records = parseAttachmentRecordsForUi(value);
     if (!records.length) return '';
     var first = records[0] || {};
-    var display = first.displayName || first.fileName || '未命名附件';
+    var display = first.fileName || '附件数据异常';
     return records.length + ' 个附件：' + display;
 }
 

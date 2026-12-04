@@ -95,6 +95,9 @@ function insertCol(at) {
         pushHistory();
         S.data.headers.splice(idx, 0, name);
         S.data.rows.forEach(function (row) { row.splice(idx, 0, ''); });
+        // 列结构已变（就地 splice，headers 引用不变），必须显式失效列索引缓存，
+        // 否则新增 file_list/附件 列后附件列与路径列仍取旧索引，上传入口/按钮不生效。
+        if (typeof invalidateColumnIndexCaches === 'function') invalidateColumnIndexCaches();
         // 同步转移高亮/修改集合（S.mods / _modsTime / _detailModCellKeys / _highlightedCells.cells / _highlightedCells.colIdx）
         _shiftColIdxHighlights('insert', idx);
         // 同步调整筛选列索引：插入位置及之后的列都 +1
@@ -146,6 +149,7 @@ function deleteCol(ci) {
         var _delColName = (S.data && S.data.headers && S.data.headers[ci]) || null;
         S.data.headers.splice(ci, 1);
         S.data.rows.forEach(function (row) { row.splice(ci, 1); });
+        if (typeof invalidateColumnIndexCaches === 'function') invalidateColumnIndexCaches();
         // 同步转移高亮/修改集合（S.mods / _modsTime / _detailModCellKeys / _highlightedCells.cells / _highlightedCells.colIdx）
         _shiftColIdxHighlights('delete', ci);
         // 同步回收明细表：若被删列对应一张明细表，则从 detailTables 中一并移除，
@@ -236,6 +240,8 @@ function renameCol(ci) {
             if (S._detailField === _oldName) S._detailField = name;
         }
         S.data.headers[ci] = name;
+        // 重命名不改变列数，只能靠显式失效感知：把某列改名为「附件」/file_list 后需要立即出现上传入口。
+        if (typeof invalidateColumnIndexCaches === 'function') invalidateColumnIndexCaches();
         saveFile();
         renderTable();
     });

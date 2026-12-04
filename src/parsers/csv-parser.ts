@@ -15,6 +15,7 @@ import { createLogger } from '../utils/logger';
 import * as path from 'path';
 import { TelemetryService } from '../utils/telemetry';
 import { buildErrorProps, extractErrorLocation, detectParseSource } from '../services/utils';
+import { isAttachmentFieldName, normalizeAttachmentRecords } from '../utils/attachment';
 
 const log = createLogger('CSV');
 
@@ -106,11 +107,25 @@ export class CsvFileParser implements FileParser {
     async save(filePath: string, data: TableData): Promise<void> {
         const { headers, rows } = data;
         const delimiter = this.detectDelimiter(headers.join(','));
+        const attachmentCols = new Set<number>();
+        headers.forEach((h, i) => {
+            if (isAttachmentFieldName(String(h || '').trim())) attachmentCols.add(i);
+        });
 
         const lines: string[] = [];
         lines.push(headers.map(v => this.escapeCsvField(v, delimiter)).join(delimiter));
         rows.forEach(row => {
-            lines.push(row.map(v => this.escapeCsvField(v, delimiter)).join(delimiter));
+            const out = row.slice();
+            // CSV 单元格是 JSON 字符串：保存时用统一归一化剔除旧 displayName，
+            // 非法数据保持原样，避免保存动作本身造成附件丢失。
+            attachmentCols.forEach(ci => {
+                const raw = out[ci];
+                if (raw == null || String(raw).trim() === '') return;
+                try {
+                    out[ci] = JSON.stringify(normalizeAttachmentRecords(raw));
+                } catch { /* 保留原值，交由预校验提示 */ }
+            });
+            lines.push(out.map(v => this.escapeCsvField(v, delimiter)).join(delimiter));
         });
 
         await fs.promises.writeFile(filePath, lines.join('\n'), 'utf-8');

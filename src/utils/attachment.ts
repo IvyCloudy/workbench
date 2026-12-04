@@ -32,11 +32,11 @@ export const FORBIDDEN_ATTACHMENT_EXTENSIONS: ReadonlySet<string> = new Set([
 
 /** 推送/存储口径一致的附件记录 */
 export interface AttachmentRecord {
-    /** 接口返回的 fileName（推送 payload 使用） */
+    /** 接口返回的 fileName（案例存储、界面展示与推送 payload 统一使用） */
     fileName: string;
     fileKey: string;
     fileSize: string;
-    /** 本地原始文件名，仅用于界面展示；归一化/推送时不输出 */
+    /** 兼容读取旧案例中的 displayName；归一化输出时一律剔除 */
     displayName?: string;
 }
 
@@ -117,12 +117,11 @@ export function normalizeAttachmentRecords(value: any): AttachmentRecord[] {
         const sizeBytes = Number(fileSizeText);
         const invalid = validateAttachmentCandidate(fileName, sizeBytes);
         if (invalid) throw new Error(`第 ${idx + 1} 个附件${invalid}`);
-        const displayName = safeString(raw.displayName).trim();
+        // 旧案例可能带 displayName；统一剔除，案例存储与界面展示都以 fileName 为准。
         return {
             fileName,
             fileKey,
             fileSize: fileSizeText,
-            ...(displayName ? { displayName } : {}),
         };
     });
 }
@@ -156,7 +155,7 @@ export function formatAttachmentSummary(value: any): string {
         const records = normalizeAttachmentRecords(value);
         if (records.length === 0) return '';
         const first = records[0];
-        return `${records.length} 个附件：${first.displayName || first.fileName}`;
+        return `${records.length} 个附件：${first.fileName}`;
     } catch {
         return '附件数据异常';
     }

@@ -137,13 +137,16 @@ export function isAttachmentFieldName(name: string): boolean {
         || key === '附件';
 }
 
-/** 从案例行读取附件字段（YAML `file_list` / CSV「附件」） */
+/** 从案例行读取附件字段（YAML `file_list` / CSV「附件」），与解析器共用同一套字段别名口径。 */
 export function readAttachmentField(row: any): any {
     if (!row || typeof row !== 'object') return undefined;
-    if (Object.prototype.hasOwnProperty.call(row, 'file_list')) return row['file_list'];
-    if (Object.prototype.hasOwnProperty.call(row, 'attachment')) return row['attachment'];
-    if (Object.prototype.hasOwnProperty.call(row, '附件')) return row['附件'];
-    if (Object.prototype.hasOwnProperty.call(row, 'fileList')) return row['fileList'];
+    // 常用字段优先，保证跨格式稳定；其余别名统一交给 isAttachmentFieldName 判定，避免漏读漏校验。
+    for (const key of ['file_list', '附件', 'attachment', 'fileList']) {
+        if (Object.prototype.hasOwnProperty.call(row, key)) return row[key];
+    }
+    for (const key of Object.keys(row)) {
+        if (isAttachmentFieldName(key)) return row[key];
+    }
     return undefined;
 }
 
@@ -152,7 +155,8 @@ export function formatAttachmentSummary(value: any): string {
     try {
         const records = normalizeAttachmentRecords(value);
         if (records.length === 0) return '';
-        return `${records.length} 个附件：${records[0].fileName}`;
+        const first = records[0];
+        return `${records.length} 个附件：${first.displayName || first.fileName}`;
     } catch {
         return '附件数据异常';
     }

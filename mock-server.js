@@ -136,6 +136,13 @@ function stableHash01(s) {
     return (h % 100000) / 100000;
 }
 
+/** 只取文件名本身，剥离路径分隔符与引号，避免 fileName 被构造成 ../ 等路径。 */
+function sanitizeMockFileName(name) {
+    var base = String(name || '').split(/[\\/]/).pop() || '';
+    base = base.replace(/^"+|"+$/g, '').trim();
+    return base || 'upload.bin';
+}
+
 /** 从 multipart body 中解析上传文件名（优先 filename*，兼容 UTF-8 中文名）。 */
 function parseMultipartFileName(contentType, bodyBuffer) {
     var headerEnd = bodyBuffer.indexOf(Buffer.from('\r\n\r\n'));
@@ -143,10 +150,10 @@ function parseMultipartFileName(contentType, bodyBuffer) {
     var headerText = bodyBuffer.slice(0, headerEnd).toString('utf8');
     var star = /filename\*=UTF-8''([^\r\n;]+)/i.exec(headerText);
     if (star && star[1]) {
-        try { return decodeURIComponent(star[1]); } catch (_e) { /* fall through */ }
+        try { return sanitizeMockFileName(decodeURIComponent(star[1])); } catch (_e) { /* fall through */ }
     }
     var plain = /filename="?([^";\r\n]+)"?/i.exec(headerText);
-    return plain && plain[1] ? plain[1] : 'upload.bin';
+    return plain && plain[1] ? sanitizeMockFileName(plain[1]) : 'upload.bin';
 }
 
 /** 解析 multipart 文件字节，构造上传接口返回体。 */

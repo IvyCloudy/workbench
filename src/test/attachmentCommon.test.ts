@@ -7,6 +7,8 @@ import {
     attachmentExtension,
     normalizeAttachmentRecords,
     validateAttachmentCandidate,
+    readAttachmentField,
+    isAttachmentFieldName,
     MAX_ATTACHMENT_BYTES,
 } from '../utils/attachment';
 import { buildMultipartBody } from '../services/http';
@@ -34,6 +36,15 @@ describe('F13 · 附件本地限制与归一化', () => {
         const [record] = normalizeAttachmentRecords([RECORD]);
         expect(record).toEqual({ fileName: '不是表情包.png', fileKey: 'Ia+09qC/tx2B5ajyzUF1H8A==', fileSize: '40811' });
         expect(() => normalizeAttachmentRecords([{ ...RECORD, fileKey: '' }])).toThrow(/fileKey/);
+    });
+
+    it('字段别名在解析器与推送/校验之间口径一致', () => {
+        const aliases = ['file_list', 'filelist', 'attachment', 'attachments', '附件', 'fileList'];
+        for (const key of aliases) {
+            expect(isAttachmentFieldName(key)).toBe(true);
+            expect(readAttachmentField({ [key]: [RECORD] })).toEqual([RECORD]);
+        }
+        expect(isAttachmentFieldName('其他字段')).toBe(false);
     });
 
     it('multipart body 包含字段名、文件名与文件字节', () => {

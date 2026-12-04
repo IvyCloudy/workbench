@@ -1,4 +1,6 @@
 const http = require('http');
+const crypto = require('crypto');
+const path = require('path');
 
 const TOTAL = 5000;
 const PHASES = ['ST阶段', 'UAT阶段', '合并测试阶段'];
@@ -48,6 +50,9 @@ const FAIL_CODE = process.env.MOCK_FAIL_CODE || 'SYS5001';
 const FAIL_MSG = process.env.MOCK_FAIL_MSG || '系统繁忙，请稍后重试';
 // body 内逐条失败比例（删除接口）：用于控制 body[] 中 type='2' 失败的占比，默认 0.5
 const DELETE_BODY_FAIL_RATIO = _ratioOf('MOCK_DELETE_BODY_FAIL_RATIO', 0.5);
+
+// 文件上传 mock：默认成功；文件名以 FAIL_ 开头或命中比例时返回失败。
+const UPLOAD_FAIL_RATIO = _ratioOf('MOCK_UPLOAD_FAIL_RATIO', 0);
 
 // ============================================================================
 // 「长响应」场景注入（mock 专用，用于验证「接口响应较慢」时的删除链路行为）
@@ -129,6 +134,43 @@ function stableHash01(s) {
         h = Math.imul(h, 16777619) >>> 0;
     }
     return (h % 100000) / 100000;
+}
+
+/** 从 multipart body 中解析上传文件名（优先 filename*，兼容 UTF-8 中文名）。 */
+function parseMultipartFileName(contentType, bodyBuffer) {
+    var headerEnd = bodyBuffer.indexOf(Buffer.from('\r\n\r\n'));
+    if (headerEnd < 0) return 'upload.bin';
+    var headerText = bodyBuffer.slice(0, headerEnd).toString('utf8');
+    var star = /filename\*=UTF-8''([^\r\n;]+)/i.exec(headerText);
+    if (star && star[1]) {
+        try { return decodeURIComponent(star[1]); } catch (_e) { /* fall through */ }
+    }
+    var plain = /filename="?([^";\r\n]+)"?/i.exec(headerText);
+    return plain && plain[1] ? plain[1] : 'upload.bin';
+}
+
+/** 解析 multipart 文件字节，构造上传接口返回体。 */
+function buildMockUploadResult(contentType, bodyBuffer) {
+    var boundaryMatch = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(String(contentType || ''));
+    var boundary = boundaryMatch ? String(boundaryMatch[1] || boundaryMatch[2] || '').trim() : '';
+    var delimiter = Buffer.from('\r\n\r\n');
+    var start = boundary ? bodyBuffer.indexOf(delimiter, bodyBuffer.indexOf(Buffer.from('--' + boundary))) : bodyBuffer.indexOf(delimiter);
+    var contentStart = start >= 0 ? start + delimiter.length : 0;
+    var endMarker = boundary ? Buffer.from('\r\n--' + boundary + '--') : null;
+    var end = endMarker ? bodyBuffer.indexOf(endMarker, contentStart) : -1;
+    var fileBuffer = end >= 0 ? bodyBuffer.slice(contentStart, end) : bodyBuffer.slice(contentStart);
+
+    var originalName = parseMultipartFileName(contentType, bodyBuffer);
+    var hash = crypto.createHash('md5')
+        .update(fileBuffer)
+        .update('|' + Date.now() + '|' + Math.random())
+        .digest('hex');
+    // fileName 使用上传时的原始文件名：界面、YAML 存储与推送 payload 都用它，避免展示成哈希名。
+    var fileName = originalName;
+    var fileSize = fileBuffer.length;
+    // fileKey 仍用哈希保证唯一性，对齐真实接口"文件名可展示、key 为服务端标识"的约定。
+    var fileKey = Buffer.from('mock-file-key:' + hash + ':' + fileSize + ':' + Date.now()).toString('base64');
+    return { fileName: fileName, fileKey: fileKey, fileSize: fileSize, originalName: originalName };
 }
 
 function generateRecord(i, testTaskNo, subTestTaskName) {
@@ -703,11 +745,47 @@ function handleRequest(req, res) {
             console.log('  ↩ 返回字节流(%d bytes): %s', respBuf2.length, respStr2);
             res.end(respBuf2);
         });
+    } else if (req.method === 'POST' && req.url === '/api/v1/file-upload') {
+        // 文件上传：接收 multipart/form-data，返回与真实接口一致的 fileName/fileKey/fileSize。
+        var uploadChunks = [];
+        req.on('data', function (chunk) { uploadChunks.push(Buffer.from(chunk)); });
+        req.on('end', function () {
+            var buf = Buffer.concat(uploadChunks);
+            var info = buildMockUploadResult(req.headers['content-type'], buf);
+            var failed = /^FAIL_/i.test(info.originalName)
+                || (UPLOAD_FAIL_RATIO > 0 && stableHash01(info.originalName) < UPLOAD_FAIL_RATIO);
+            var respBody = failed
+                ? {
+                    returnCode: FAIL_CODE,
+                    errorMsg: FAIL_MSG,
+                    body: { fileName: '', fileKey: '', fileSize: 0 },
+                }
+                : {
+                    returnCode: 'SUC0000',
+                    errorMsg: '',
+                    body: {
+                        fileName: info.fileName,
+                        fileKey: info.fileKey,
+                        fileSize: info.fileSize,
+                    },
+                };
+            var respStr = JSON.stringify(respBody);
+            res.writeHead(200, {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Content-Length': Buffer.byteLength(respStr, 'utf8'),
+                'Access-Control-Allow-Origin': '*',
+                'Access-Control-Allow-Methods': 'POST, OPTIONS',
+                'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Timestamp, X-Signature, X-User-Id, X-User-Name'
+            });
+            console.log('[file-upload] %s size=%d returnCode=%s -> %s',
+                info.originalName, info.fileSize, respBody.returnCode, respBody.body.fileName || '(none)');
+            res.end(respStr);
+        });
     } else if (req.method === 'OPTIONS') {
         res.writeHead(204, {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Methods': 'POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type'
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Timestamp, X-Signature, X-User-Id, X-User-Name'
         });
         res.end();
     } else {
@@ -753,6 +831,7 @@ server.listen(8081, function () {
     console.log('  POST   /test-task/test-case            - 测试案例');
     console.log('  POST   /test-task/push-testcase        - 推送测试案例');
     console.log('  POST   /test-task/query-tco-path        - 查询案例路径(线上是否存在及其案例列表)');
+    console.log('  POST   /api/v1/file-upload              - 文件上传（multipart/form-data，字段 file）');
     console.log('  DELETE /api/v1/delete-testAgent-case   - 删除测试案例（新契约）');
     console.log('  POST   /test-task/delete-testcase      - 删除测试案例（旧契约，兼容保留）');
     console.log('  POST   /api/v1/delete-testAgent-case-confirm - 删除确认（新契约，type:1允许/2需确认/3不存在）');
@@ -776,5 +855,7 @@ server.listen(8081, function () {
         + ' | 可用 MOCK_SLOW_MS / MOCK_CONFIRM_SLOW_MS / MOCK_DELETE_SLOW_MS 覆盖');
     console.log('  长响应单次定向: 请求 URL 带 ?__slow=<ms>（优先级高于环境变量，无需重启）');
     console.log('  query-tco-path 规则: 路径含 func/nonleaf/missing 命中对应非法规则，其余合法');
+    console.log('  文件上传 mock: 失败率=' + (UPLOAD_FAIL_RATIO * 100).toFixed(0) + '%'
+        + ' | 可用 MOCK_UPLOAD_FAIL_RATIO 覆盖；文件名以 FAIL_ 开头强制失败');
     console.log('Total records: ' + TOTAL + ', default pageSize: 200');
 });

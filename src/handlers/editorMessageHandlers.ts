@@ -152,13 +152,16 @@ async function runAttachmentUploads(
         }
         try {
             const record = await uploadAttachmentFile(filePath);
-            // displayName 仅用于表格/弹窗展示原始文件名，推送 payload 由 mapper 归一化后只保留三字段。
-            items.push({ ...record, displayName: fileName });
+            // 案例存储与界面展示统一使用 fileName，不额外写 displayName。
+            items.push(record);
             postAttachmentFrame(ctx, 'attachmentUploadProgress', {
                 requestId, current: i + 1, total, fileName, status: 'success',
             });
         } catch (err: any) {
-            const message = String(err?.message || err || '附件上传失败');
+            console.error('[attachment] 上传失败:', filePath, err);
+            const message = err?.message
+                ? String(err.message)
+                : (typeof err === 'string' && err ? err : '附件上传失败（无错误详情）');
             failures.push({ fileName, filePath, message });
             postAttachmentFrame(ctx, 'attachmentUploadProgress', {
                 requestId, current: i + 1, total, fileName, status: 'error', message,

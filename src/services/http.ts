@@ -19,6 +19,7 @@ import * as http from 'http';
 import * as https from 'https';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as os from 'os';
 import { execFile } from 'child_process';
 import { readConfig } from './storage';
 import { TelemetryService } from '../utils/telemetry';
@@ -126,8 +127,8 @@ export function buildMultipartBody(
     fileBuffer: Buffer,
     boundary: string,
 ): Buffer {
-    const safeName = String(fileName || '').replace(/"/g, '');
-    const encoded = encodeURIComponent(fileName || '');
+    const safeName = String(fileName || '').replace(/[\r\n"]/g, '');
+    const encoded = encodeURIComponent(safeName);
     const head = Buffer.from(
         `--${boundary}\r\n` +
         `Content-Disposition: form-data; name="${fieldName}"; filename="${safeName}"; filename*=UTF-8''${encoded}\r\n` +
@@ -157,6 +158,8 @@ export async function uploadAttachmentFile(filePath: string): Promise<Attachment
         if (localError) throw new Error(localError);
 
         const fileBuffer = await fs.promises.readFile(filePath);
+        const sizeError = validateAttachmentCandidate(fileName, fileBuffer.length);
+        if (sizeError) throw new Error(sizeError);
         const boundary = `----XsAttachment${Date.now()}${Math.floor(Math.random() * 1e6)}`;
         const body = buildMultipartBody('file', fileName, fileBuffer, boundary);
 
@@ -167,7 +170,10 @@ export async function uploadAttachmentFile(filePath: string): Promise<Attachment
         const response = await makeRequest<any>('POST', url, headers, body, resolveTimeout(undefined, DEFAULT_TIMEOUT));
         const data = response?.data || {};
         if (data.returnCode !== 'SUC0000') {
-            throw new Error(String(data.errorMsg || '附件上传失败'));
+            console.error('[attachment] 上传接口异常响应:', JSON.stringify(data).slice(0, 1000));
+            const code = String(data.returnCode || '未知返回码');
+            const detail = String(data.errorMsg || '').trim();
+            throw new Error(`附件上传失败（${code}）${detail ? '：' + detail : ''}`);
         }
         if (!data.body) {
             throw new Error('附件上传成功但未返回文件信息');
@@ -238,51 +244,69 @@ interface CurlResult {
     bodyText: string;
 }
 
-function curlRequest(
+async function curlRequest(
     method: string,
     url: string,
     headers: Record<string, string>,
-    body?: string,
+    body?: string | Buffer,
     timeoutMs: number = DEFAULT_TIMEOUT
 ): Promise<CurlResult> {
-    return new Promise((resolve, reject) => {
-        const args: string[] = ['-sS', '-X', method, '-o', '-', '-w', '\n__CURL_HTTP_CODE__%{http_code}'];
-        for (const [k, v] of Object.entries(headers)) {
-            if (v == null) continue;
-            args.push('-H', `${k}: ${v}`);
-        }
-        if (body != null && body !== '') {
-            args.push('--data-binary', body);
-        }
-        args.push(url);
+    // curl 的 --data-binary 不接 Buffer；二进制请求体先落临时文件，用 @file 原样发送，
+    // 避免走字符串拼接破坏 multipart 文件字节。
+    let tempFile: string | undefined;
+    let curlBody: string | undefined;
+    if (Buffer.isBuffer(body)) {
+        tempFile = path.join(os.tmpdir(), `xs-http-${Date.now()}-${Math.random().toString(16).slice(2)}.bin`);
+        await fs.promises.writeFile(tempFile, body);
+        curlBody = `@${tempFile}`;
+    } else if (body != null && body !== '') {
+        curlBody = body;
+    }
 
-        execFile('curl', args, { timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
-            if (err) {
-                // execFile 超时（超时 kill 进程）时 err 可能带 code=ETIMEDOUT / killed=true，
-                // 但 message 不一定含"超时"字样；显式识别，产出可被上层识别为"请求超时"的文案。
-                const isTimeout = (err as any).code === 'ETIMEDOUT' || (err as any).killed === true
-                    || /timed out|timeout/i.test((err as any).message || '');
-                if (isTimeout) {
-                    reject(new Error('请求超时（curl 兜底），请检查后端服务是否可用'));
+    try {
+        return await new Promise<CurlResult>((resolve, reject) => {
+            const args: string[] = ['-sS', '-X', method, '-o', '-', '-w', '\n__CURL_HTTP_CODE__%{http_code}'];
+            for (const [k, v] of Object.entries(headers)) {
+                if (v == null) continue;
+                args.push('-H', `${k}: ${v}`);
+            }
+            if (curlBody != null) {
+                args.push('--data-binary', curlBody);
+            }
+            args.push(url);
+
+            execFile('curl', args, { timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+                if (err) {
+                    // execFile 超时（超时 kill 进程）时 err 可能带 code=ETIMEDOUT / killed=true，
+                    // 但 message 不一定含"超时"字样；显式识别，产出可被上层识别为"请求超时"的文案。
+                    const isTimeout = (err as any).code === 'ETIMEDOUT' || (err as any).killed === true
+                        || /timed out|timeout/i.test((err as any).message || '');
+                    if (isTimeout) {
+                        reject(new Error('请求超时（curl 兜底），请检查后端服务是否可用'));
+                        return;
+                    }
+                    reject(new Error(`curl 兜底请求失败: ${(err as any).message || err}${stderr ? ' | ' + stderr : ''}`));
                     return;
                 }
-                reject(new Error(`curl 兜底请求失败: ${(err as any).message || err}${stderr ? ' | ' + stderr : ''}`));
-                return;
-            }
-            const out = String(stdout || '');
-            const marker = '__CURL_HTTP_CODE__';
-            const idx = out.lastIndexOf(marker);
-            let status = 0;
-            let bodyText = out;
-            if (idx >= 0) {
-                status = parseInt(out.slice(idx + marker.length).trim(), 10) || 0;
-                bodyText = out.slice(0, idx);
-                // 去掉我们自己插入的换行分隔符
-                if (bodyText.endsWith('\n')) bodyText = bodyText.slice(0, -1);
-            }
-            resolve({ status, bodyText });
+                const out = String(stdout || '');
+                const marker = '__CURL_HTTP_CODE__';
+                const idx = out.lastIndexOf(marker);
+                let status = 0;
+                let bodyText = out;
+                if (idx >= 0) {
+                    status = parseInt(out.slice(idx + marker.length).trim(), 10) || 0;
+                    bodyText = out.slice(0, idx);
+                    // 去掉我们自己插入的换行分隔符
+                    if (bodyText.endsWith('\n')) bodyText = bodyText.slice(0, -1);
+                }
+                resolve({ status, bodyText });
+            });
         });
-    });
+    } finally {
+        if (tempFile) {
+            await fs.promises.unlink(tempFile).catch(() => { /* 临时文件清理失败不影响主流程 */ });
+        }
+    }
 }
 
 // ============================================
@@ -338,8 +362,8 @@ function makeRequest<T = any>(
                 const status = res.statusCode || 0;
                 const bytes = Buffer.byteLength(data, 'utf8');
                 const declaredLen = parseInt(String(res.headers['content-length'] || '0'), 10) || 0;
-                // 二进制 multipart 不做 curl 兜底：curlRequest 只接受字符串 body，重复写入会破坏文件字节。
-                if (bytes === 0 && status >= 200 && status < 300 && declaredLen > 0 && !Buffer.isBuffer(body)) {
+                // multipart 请求体是 Buffer：curlRequest 已改为临时文件透传，可安全兜底空响应。
+                if (bytes === 0 && status >= 200 && status < 300 && declaredLen > 0) {
                     console.warn('[makeRequest][fallback] Node http body 为空但服务端声明 content-length=%d，改用 curl 重试 url=%s',
                         declaredLen, url);
                     try {

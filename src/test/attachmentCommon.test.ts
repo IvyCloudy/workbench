@@ -57,6 +57,13 @@ describe('F13 · 附件本地限制与归一化', () => {
         expect(text).toContain('filename="中文.png"');
         expect(body.indexOf(Buffer.from([1, 2, 3]))).toBeGreaterThan(-1);
     });
+
+    it('multipart 文件名中的 CRLF 不会注入额外请求头', () => {
+        const body = buildMultipartBody('file', 'evil.png\r\nX-Injected: 1', Buffer.from([1]), 'boundary123');
+        const text = body.toString('utf8');
+        expect(text).toContain('filename="evil.pngX-Injected: 1"');
+        expect(text).not.toContain('\r\nX-Injected: 1');
+    });
 });
 
 describe('F13 · 推送 payload 的 fileList', () => {

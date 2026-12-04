@@ -63,7 +63,7 @@ describe('F13 · 附件上传消息处理', () => {
         expect(result).toBeDefined();
         expect(result.ok).toBe(true);
         expect(result.canceled).toBe(false);
-        expect(result.items).toEqual([{ ...RECORD, displayName: 'a.png' }]);
+        expect(result.items).toEqual([RECORD]);
         expect(result.failures).toEqual([]);
     });
 
@@ -82,7 +82,7 @@ describe('F13 · 附件上传消息处理', () => {
         const result = posted.find(m => m.type === 'attachmentUploadResult');
         expect(result).toBeDefined();
         expect(result.ok).toBe(false);
-        expect(result.items).toEqual([{ ...RECORD, displayName: 'ok.png' }]);
+        expect(result.items).toEqual([RECORD]);
         expect(result.failures).toHaveLength(1);
         expect(result.failures[0].filePath).toBe('/tmp/bad.png');
         expect(result.failures[0].message).toMatch(/网络异常/);

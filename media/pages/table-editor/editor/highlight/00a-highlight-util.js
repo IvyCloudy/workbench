@@ -445,6 +445,16 @@
         isRowColFullyGranular: isRowColFullyGranular,
         // B5 · 单元格级 reason 查询 (hover tooltip 专用)
         getFieldReasonOfCell: getFieldReasonOfCell,
+        // touchModified 兜底实现：00b 因故未加载时保证单元格编辑提交不崩。
+        // 00b 正常加载会通过 Object.assign 覆盖本实现，行为与正式版一致。
+        touchModified: function (S, ri, ci) {
+            if (!S) return;
+            if (!S.mods) S.mods = new Set();
+            var key = ri + ',' + ci;
+            S.mods.add(key);
+            if (!S._modsTime) S._modsTime = {};
+            S._modsTime[key] = Date.now();
+        },
         // 其余 setters / reset / snapshot 由 00b / 00c 追加
     };
 })();

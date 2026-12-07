@@ -1056,7 +1056,6 @@ window.addEventListener('message', function (e) {
         dbg('📨 recv saved curRows=' + ((S.data && S.data.rows && S.data.rows.length) || 0)
             + ' mods=' + (S.mods ? S.mods.size : 0)
             + ' history=' + (S._history ? S._history.length : 0));
-        showToast('保存成功', 'success');
         // 【修复：折叠态/主表编辑后黄底消失】（方案 A：S.mods 与 _detailModCellKeys 对齐语义）
         //   旧实现在此处 S.mods.clear()，导致：
         //     - 折叠态修改主表单元格 → S.mods.add → saveFile → patchCell 显现黄底
@@ -1067,6 +1066,10 @@ window.addEventListener('message', function (e) {
         //   直到用户再次推送成功后由 05a-push-result.js 按 tsId 精确清理（第 51/253 行）。
         //   undo/redo 有独立快照恢复机制，不受影响。
         renderTable();
+        // showToast 是单节点「后写覆盖前」实现。renderTable 在列筛选失配时会弹 warning
+        // （02a-render.js:63-69），路径列改值后极易触发；若先弹成功会被它顶掉。
+        // 因此把「保存成功」放在 renderTable 之后，保证用户能看到保存结果。
+        showToast('保存成功', 'success');
     } else if (m.type === 'saveError') {
         dbg('📨 recv saveError: ' + (m.message || ''));
         showToast('保存失败: ' + (m.message || ''), 'error');

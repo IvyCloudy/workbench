@@ -4,7 +4,7 @@
 
 ## 一、需求背景
 
-在案例推送的字段映射阶段（`pushDataMapper.ts` 的 `mapRowToCaseItem`，由 `http.ts` 的 `data.map(mapRowToCaseItem)` 对所有推送请求统一调用），数据行的「执行方式」（中文 CSV 分支）/ `test_type`（YAML 结构化分支）会被映射为后端接口字段 `testType`。该映射对所有来源平台（`testAgent` / `testAgentMA`）均生效，并非仅限某一场景。
+在用例推送的字段映射阶段（`pushDataMapper.ts` 的 `mapRowToCaseItem`，由 `http.ts` 的 `data.map(mapRowToCaseItem)` 对所有推送请求统一调用），数据行的「执行方式」（中文 CSV 分支）/ `test_type`（YAML 结构化分支）会被映射为后端接口字段 `testType`。该映射对所有来源平台（`testAgent` / `testAgentMA`）均生效，并非仅限某一场景。
 
 早期实现采用「兜底默认值」策略：未在白名单中的取值（含空值）一律回退为 `'自动化'`。这种方式存在以下体验与数据质量问题：
 
@@ -21,7 +21,7 @@
 在 `pushDataMapper.ts` 的字段映射阶段，对「执行方式 / test_type」实施严格白名单校验：
 
 1. **白名单保留**：取值命中白名单时原样保留，保证后续 `UI自动化` / `接口自动化` / `半自动化` / `自动化` / `手工` 五类取值均可正确透传；
-2. **非法即报错**：未填写（空 / 仅空白）或任意白名单外取值，立即抛结构化映射错误（`reason: 'invalidTestType'`），由上层拼出「第 N 行 案例 [xxx] 的执行方式不合法」等友好文案；
+2. **非法即报错**：未填写（空 / 仅空白）或任意白名单外取值，立即抛结构化映射错误（`reason: 'invalidTestType'`），由上层拼出「第 N 行 用例 [xxx] 的执行方式不合法」等友好文案；
 3. **全链路一致**：中文 CSV 分支（`执行方式`）与 YAML 结构化分支（`test_type`）采用同一套校验逻辑，行为一致；
 4. **无默认回退**：彻底移除「其它取值默认 '自动化'」的兜底分支，杜绝脏数据静默入库。
 
@@ -80,15 +80,15 @@
 
 | 字段 | 取值 | 说明 |
 |------|------|------|
-| `caseTag` | 案例标识（`testcase_id` / 名称 / `(未命名案例)`） | 与 message 一致的案例定位 |
+| `caseTag` | 用例标识（`testcase_id` / 名称 / `(未命名用例)`） | 与 message 一致的用例定位 |
 | `reason` | `'invalidTestType'` | 错误原因短标签，用于埋点归类 |
 | `rowIndex` | 主表 1-based 行号 | 从 `row.__rowIndex` 读取，未预贴时为 `undefined` |
 
 错误 message 形如：
 
 ```
-案例 [<caseTag>] 的「执行方式」未填写，仅支持：手工 / UI自动化 / 接口自动化 / 自动化 / 半自动化。
-案例 [<caseTag>] 的「执行方式」取值 "手动" 不合法，仅支持：手工 / UI自动化 / 接口自动化 / 自动化 / 半自动化。
+用例 [<caseTag>] 的「执行方式」未填写，仅支持：手工 / UI自动化 / 接口自动化 / 自动化 / 半自动化。
+用例 [<caseTag>] 的「执行方式」取值 "手动" 不合法，仅支持：手工 / UI自动化 / 接口自动化 / 自动化 / 半自动化。
 ```
 
 ##### 3.2.3 调用点
@@ -121,7 +121,7 @@
 - **映射入口**（`mapRowToCaseItem`）：按表头风格分流中文 CSV / YAML 两分支；
 - **校验函数**（`resolveTestType`）：封闭白名单比对，命中保留、未命中抛 `invalidTestType`；
 - **错误构造**（`makeMapError`）：统一品牌字段 `__pushDataMapperError__`，供 `isMapError` 跨 realm 判别；
-- **上层消费**（`pushCore.ts` 等）：catch 后读取 `reason === 'invalidTestType'` 与 `rowIndex`，拼出「第 N 行 案例 [xxx] 的执行方式不合法」并上报。
+- **上层消费**（`pushCore.ts` 等）：catch 后读取 `reason === 'invalidTestType'` 与 `rowIndex`，拼出「第 N 行 用例 [xxx] 的执行方式不合法」并上报。
 
 校验既不改变其它字段映射逻辑，也不产生默认值回退，纯「拦截 + 报错」。
 
@@ -152,4 +152,4 @@
 - **`src/test/pushDataMapper.pathBackslash.test.ts`**：既有用例补 `test_type: '自动化'`，验证通过；
 - 临时验证用例（覆盖「未填写报错」「非法值报错」「5 个合法值保留」）验证通过后已清理，核心行为由 `resolveTestType` 保证。
 
-> 注：如需长期回归覆盖，可后续在 `scripts/` 下新增 `gen_testtype_whitelist_testcases.js` 生成独立测试案例 CSV 并入「测试案例功能总表.csv」。
+> 注：如需长期回归覆盖，可后续在 `scripts/` 下新增 `gen_testtype_whitelist_testcases.js` 生成独立测试用例 CSV 并入「测试用例功能总表.csv」。

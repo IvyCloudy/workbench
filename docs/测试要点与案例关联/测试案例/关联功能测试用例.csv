@@ -2,32 +2,32 @@
 合并测试阶段/绑定和关联/关联/匹配引擎/类型1最强,parent_id 命中且归一化 path 相等时判 type=1（最强）,pointCaseLinker.matchCore：当 record 的 parent_id 命中某 point 且 normalizePointPath(path) 与该 point.pointPath 相等→ type=1，优先级最高。,"步骤1:
 要点列表含 pointId=LGN-001、pointPath=账户中心/登录
 步骤2:
-案例记录 parent_id=LGN-001、path=账户中心/登录
+用例记录 parent_id=LGN-001、path=账户中心/登录
 步骤3:
 运行 linkPointsToCases","【业务功能检查】
-- 该案例归到 LGN-001，type=1
+- 该用例归到 LGN-001，type=1
 - stats.matchedByType.type1 +1
 - 计入 matchedRecords",高
 合并测试阶段/绑定和关联/关联/匹配引擎/类型2路径兜底,仅 path 命中（无或不匹配 parent_id）时判 type=2,matchCore：当 parent_id 完全未命中且归一化 path 命中某 point.pointPath → type=2（路径兜底）。中文 CSV 因无 parent_id 只能走 type=2。,"步骤1:
 要点 pointPath=账户中心/登录
 步骤2:
-案例记录无 parent_id、path=账户中心/登录
+用例记录无 parent_id、path=账户中心/登录
 步骤3:
 运行匹配","【业务功能检查】
-- 该案例归到对应要点，type=2
+- 该用例归到对应要点，type=2
 - type1=0、type2+1
 - 中文表头 CSV 命中符合此路径",高
 合并测试阶段/绑定和关联/关联/匹配引擎/类型3父id,仅 parent_id 命中但 path 不等或缺失时判 type=3,matchCore：parent_id 命中但归一化 path 与该 point 的 pointPath 不相等（或 path 缺失）→ type=3。,"步骤1:
 要点 pointId=LGN-001、pointPath=账户中心/登录
 步骤2:
-案例 parent_id=LGN-001、path=账户中心/注册（不等）
+用例 parent_id=LGN-001、path=账户中心/注册（不等）
 步骤3:
 运行匹配","【业务功能检查】
-- 该案例归到 LGN-001，type=3
+- 该用例归到 LGN-001，type=3
 - type3+1
 - 仍计入匹配（弱匹配）",高
 合并测试阶段/绑定和关联/关联/匹配引擎/父id多值,parent_id 为数组或逗号、分号分隔字符串时正确拆分,"normalizeParentIds：支持数组、逗号(,)、中文逗号(，)、分号(;)、全角分号(；)分隔；空串过滤、trim。","步骤1:
-案例 parent_id 分别为 [""LGN-001"",""LGN-002""]、""LGN-001,LGN-002""、""LGN-001；LGN-002""
+用例 parent_id 分别为 [""LGN-001"",""LGN-002""]、""LGN-001,LGN-002""、""LGN-001；LGN-002""
 步骤2:
 分别运行匹配","【业务功能检查】
 - 三种写法均拆成两个候选父点
@@ -36,7 +36,7 @@
 合并测试阶段/绑定和关联/关联/匹配引擎/尾号剥离,parent_id 末尾 -数字 在未命中时剥离兜底（LGN-001-1→LGN-001）,"stripSubIndex：原值查不到时尝试去掉末尾 ""-数字""，命中则记为 strippedParentIds（统计）。","步骤1:
 要点 pointId=LGN-001
 步骤2:
-案例 parent_id=LGN-001-1（原值不命中）
+用例 parent_id=LGN-001-1（原值不命中）
 步骤3:
 运行匹配","【业务功能检查】
 - 通过 -1 剥离命中 LGN-001
@@ -45,33 +45,33 @@
 合并测试阶段/绑定和关联/关联/匹配引擎/path归一化,path 归一化统一反斜杠、全角斜杠、间隔点、首尾与连续斜杠,normalizePointPath：\、／、· 转 /；折叠空白；去掉斜杠两侧空白；合并连续 //；去首尾斜杠。,"步骤1:
 要点 pointPath=账户中心/登录
 步骤2:
-案例 path 分别用 账户中心\登录、账户中心／登录、账户中心·登录、/账户中心/登录/、账户中心//登录
+用例 path 分别用 账户中心\登录、账户中心／登录、账户中心·登录、/账户中心/登录/、账户中心//登录
 步骤3:
 运行匹配","【业务功能检查】
 - 所有变体均归一化为 账户中心/登录 并命中 type=1/2
 - 与要点侧使用同一套规则，避免  对 / 不一致",高
-合并测试阶段/绑定和关联/关联/匹配引擎/单点归属,同一案例只归到一个要点（多命中取最强 type）,"matchCore：同一 (pointKey,testcase_id) 去重；多命中时按 type 升序取第一个，避免一个 case 被多个 point 瓜分。","步骤1:
+合并测试阶段/绑定和关联/关联/匹配引擎/单点归属,同一用例只归到一个要点（多命中取最强 type）,"matchCore：同一 (pointKey,testcase_id) 去重；多命中时按 type 升序取第一个，避免一个 case 被多个 point 瓜分。","步骤1:
 两个要点 pointPath 相同（兄弟点）
 步骤2:
-案例 path 命中两者
+用例 path 命中两者
 步骤3:
 运行匹配","【业务功能检查】
-- 该案例仅归到一个 point
+- 该用例仅归到一个 point
 - 选中的为 type 最小（最强）者
 - 不产生重复归属",高
 合并测试阶段/绑定和关联/关联/匹配引擎/多命中告警1,parent_id 数组指向多个不同要点时记为 multiHit 告警,multiHit 判定1：hits 内部含 >1 个不同 pointId（脏数据）→ 该 testcase_id 进 multiHitCases。,"步骤1:
 要点 LGN-001、LGN-002 均存在
 步骤2:
-案例 parent_id=LGN-001,LGN-002
+用例 parent_id=LGN-001,LGN-002
 步骤3:
 运行匹配","【业务功能检查】
 - testcase_id 进 stats.multiHitCases
 - 仍按单点归属落库（取最强）
 - 埋点 pointCaseLinker.multiHitCase",中
-合并测试阶段/绑定和关联/关联/匹配引擎/多命中告警2,案例 path 指向与 parent_id 完全不同的模块时记为 multiHit,multiHit 判定2：path 命中的 pointId 集合与 parent_id 命中集合完全不相交 → multiHit。,"步骤1:
+合并测试阶段/绑定和关联/关联/匹配引擎/多命中告警2,用例 path 指向与 parent_id 完全不同的模块时记为 multiHit,multiHit 判定2：path 命中的 pointId 集合与 parent_id 命中集合完全不相交 → multiHit。,"步骤1:
 要点 A（path=模块A）、要点 B（path=模块B）
 步骤2:
-案例 parent_id 命中 A，但 path=模块B
+用例 parent_id 命中 A，但 path=模块B
 步骤3:
 运行匹配","【业务功能检查】
 - testcase_id 进 multiHitCases
@@ -85,11 +85,11 @@
 合并测试阶段/绑定和关联/关联/匹配引擎/孤儿记录,parent_id 与 path 均不命中时记为孤儿（orphan）,matchCore：hits 为空 → orphanRecords+1，不进入 byPoint；中文 CSV 若 path 也不匹配则成孤儿。,"步骤1:
 要点 pointPath=账户中心/登录
 步骤2:
-案例 path=不存在的模块、无 parent_id
+用例 path=不存在的模块、无 parent_id
 步骤3:
 运行匹配","【业务功能检查】
 - stats.orphanRecords +1
-- byPoint 不含该案例
+- byPoint 不含该用例
 - total=totalRecords-matched-orphan 关系成立",中
 合并测试阶段/绑定和关联/关联/匹配引擎/重复pointId,要点列表存在重复 pointId 时记入 duplicatePointIds,buildIndex：同一 pointId 出现多次 → dupSet，最终 stats.duplicatePointIds 返回（脏数据信号）。,"步骤1:
 要点列表含两个 pointId 相同的条目
@@ -99,13 +99,13 @@
 - 多归属的 point 仍被合并处理
 - 埋点 pointCaseLinker.duplicatePointId",中
 合并测试阶段/绑定和关联/关联/匹配引擎/默认字段名,默认按 parent_id、path、testcase_id、name 取值,linkPointsToCases 默认 LinkOptions：parentIdField=parent_id、pathField=path、caseIdField=testcase_id、caseNameField=name。,"步骤1:
-使用标准英文字段案例文件
+使用标准英文字段用例文件
 步骤2:
 运行匹配","【业务功能检查】
 - 四个字段均正确读取
 - 命中与命名符合约定",中
 合并测试阶段/绑定和关联/关联/匹配引擎/自定义字段,通过 LinkOptions 自定义字段名可正确匹配,linkPointsToCases 支持传入 parentIdField/pathField/caseIdField/caseNameField/preconditionFields/expectedFields 覆盖默认。,"步骤1:
-案例文件使用非默认字段名（如 父点编号/用例路径/用例编号/用例名称）
+用例文件使用非默认字段名（如 父点编号/用例路径/用例编号/用例名称）
 步骤2:
 以 LinkOptions 注入映射
 步骤3:
@@ -115,11 +115,11 @@
 合并测试阶段/绑定和关联/关联/匹配引擎/空pointId路径兜底,要点 pointId 为空但带 pointPath 仍可凭路径参与匹配,buildIndex：pointId 为空时不入 byId，但只要 pointPath 合法就入 byPath，支持 type=2 兜底（避免空编号要点被整体跳过）。,"步骤1:
 要点列表含一个 pointId 为空、pointPath=账户中心/登录 的条目
 步骤2:
-案例无 parent_id、path=账户中心/登录
+用例无 parent_id、path=账户中心/登录
 步骤3:
 运行匹配","【业务功能检查】
 - 该要点凭 path 参与匹配
-- 案例归到该要点，type=2
+- 用例归到该要点，type=2
 - 不因空编号被忽略",中
 合并测试阶段/绑定和关联/关联/匹配引擎/缓存失效,records 走 LRU + mtime 缓存避免重复解析,fileCache：以 filePath+mtimeMs+size 为键，命中则返回缓存 records；超出 CACHE_MAX(64) 淘汰最久未用。,"步骤1:
 连续对同一文件运行两次匹配
@@ -168,12 +168,12 @@ md 含「功能条目：账户中心/登录模块」
 解析该行","【业务功能检查】
 - A|B 作为同一单元格内容
 - 不错误多分一列",中
-合并测试阶段/绑定和关联/关联/要点解析/路径写法兼容,功能条目缺或多斜杠、用反斜杠写法均归一化一致,funcPrefix 与最终 pointPath 均经 normalizePointPath，与案例侧同构。,"步骤1:
+合并测试阶段/绑定和关联/关联/要点解析/路径写法兼容,功能条目缺或多斜杠、用反斜杠写法均归一化一致,funcPrefix 与最终 pointPath 均经 normalizePointPath，与用例侧同构。,"步骤1:
 功能条目用 账户中心\登录模块、账户中心/登录模块/、账户中心 ／ 登录模块
 步骤2:
-与同 path 案例匹配","【业务功能检查】
+与同 path 用例匹配","【业务功能检查】
 - 三种写法均归一化为 账户中心/登录模块/<点>
-- 与案例 path 一致命中 type=1/2",中
+- 与用例 path 一致命中 type=1/2",中
 合并测试阶段/绑定和关联/关联/要点解析/xmind节点,xmind 带五角星图标的节点解析为测试点,parseXmindToPointListSilent：以五角星图标节点为测试点（引自 parseXmindToPointList）。,"步骤1:
 构造 xmind：功能条目（小旗子）+ 测试点（五角星）
 步骤2:
@@ -202,7 +202,7 @@ md 含「功能条目：账户中心/登录模块」
 核对是否命中","【业务功能检查】
 - 首行中文表头被识别
 - LinkOptions 注入中文键映射
-- 案例按中文列正确取值",高
+- 用例按中文列正确取值",高
 合并测试阶段/绑定和关联/关联/中文CSV兼容/仅类型2,中文 CSV 无 parent_id 时只能命中 type=2（路径兜底）,detectCsvHeaderOptions 对 parent_id 仅列中文别名兜底；中文模板通常无 parent_id，因此只能走 path 兜底，这是数据模型天花板（非缺陷）。,"步骤1:
 准备无父点编号列的中文 CSV
 步骤2:
@@ -217,7 +217,7 @@ md 含「功能条目：账户中心/登录模块」
 - 不注入中文映射
 - 按英文字段名正常匹配",中
 合并测试阶段/绑定和关联/关联/中文CSV兼容/非csv不探测,非 .csv 文件（yaml 或 json）不做中文表头探测,detectCsvHeaderOptions：非 /.csv$/i 直接返回 undefined；yaml/json 由用户按约定使用英文字段。,"步骤1:
-准备英文/中文混合的 yaml 案例
+准备英文/中文混合的 yaml 用例
 步骤2:
 调用匹配","【业务功能检查】
 - 不触发中文探测逻辑
@@ -263,17 +263,17 @@ md 含「功能条目：账户中心/登录模块」
 观察提示","【业务功能检查】
 - 提示先打开测试要点
 - 不报错崩溃",中
-合并测试阶段/绑定和关联/关联/诊断命令/未绑定提示,要点已解析但未被任何案例绑定时提示去绑定,getLinkedCasesByMdFile：getCaseOfPoint 返回 null → errorMsg「当前测试要点尚未绑定测试案例，请选择文件右键绑定后再试」。,"步骤1:
+合并测试阶段/绑定和关联/关联/诊断命令/未绑定提示,要点已解析但未被任何用例绑定时提示去绑定,getLinkedCasesByMdFile：getCaseOfPoint 返回 null → errorMsg「当前测试要点尚未绑定测试用例，请选择文件右键绑定后再试」。,"步骤1:
 打开已解析出测试点的 要点.md（未绑定）
 步骤2:
 执行诊断命令","【业务功能检查】
 - errorMsg 提示去绑定
 - total=0、data={}",高
-合并测试阶段/绑定和关联/关联/诊断命令/案例缺失,绑定的案例文件已在磁盘缺失时返回错误,getLinkedCasesByMdFile：校验 casePath 存在(isFile)失败 → errorMsg「绑定的测试案例文件已缺失」。,"步骤1:
-绑定要点与案例后删除案例
+合并测试阶段/绑定和关联/关联/诊断命令/用例缺失,绑定的用例文件已在磁盘缺失时返回错误,getLinkedCasesByMdFile：校验 casePath 存在(isFile)失败 → errorMsg「绑定的测试用例文件已缺失」。,"步骤1:
+绑定要点与用例后删除用例
 步骤2:
 执行诊断命令","【业务功能检查】
-- errorMsg 指出案例缺失
+- errorMsg 指出用例缺失
 - 不进入匹配",中
 合并测试阶段/绑定和关联/关联/诊断命令/无测试点,md 未解析出任何测试点时返回错误,getLinkedCasesByMdFile：parseMdToPointListSilent 返回空 → errorMsg 提示检查表头格式。,"步骤1:
 编写无合规表格的 md
@@ -282,7 +282,7 @@ md 含「功能条目：账户中心/登录模块」
 - errorMsg 提示未解析出测试点及表头要求
 - total=0、data={}",中
 合并测试阶段/绑定和关联/关联/诊断命令/输出规格,诊断输出包含 envelope 与 stats 两块 JSON（TC-Linker 前缀）,handleLinkerDiagnostic：成功时 appendLine「[TC-Linker] ===== 最终出参（约定格式） =====」+ JSON.stringify(envelope)，再输出「===== 统计 =====」+ stats JSON。,"步骤1:
-绑定且案例存在、含匹配
+绑定且用例存在、含匹配
 步骤2:
 执行诊断命令
 步骤3:
@@ -298,13 +298,13 @@ md 含「功能条目：账户中心/登录模块」
 - 提示为节点标记图标或下移
 - 同时仍 dump envelope JSON",中
 合并测试阶段/绑定和关联/关联/统计与异常/total计数,envelope.total 等于匹配命中记录数 matchedRecords,linkAndAggregateCases：total = r.stats.matchedRecords；透传 byPoint 数据。,"步骤1:
-准备 N 条命中、M 条孤儿的案例文件
+准备 N 条命中、M 条孤儿的用例文件
 步骤2:
 执行聚合","【业务功能检查】
 - envelope.total = N
 - data 各 pointKey 下条目数合计 = N",高
 合并测试阶段/绑定和关联/关联/统计与异常/类型分布,stats.typeCount 正确反映 type1、type2、type3 分布,linkAndAggregateCases：stats.typeCount = { ...matchedByType }（type1/type2/type3）。,"步骤1:
-构造含 type1/type2/type3 混合命中的案例
+构造含 type1/type2/type3 混合命中的用例
 步骤2:
 查看 stats","【业务功能检查】
 - typeCount.type1/2/3 与匹配引擎统计一致
@@ -321,19 +321,19 @@ md 含「功能条目：账户中心/登录模块」
 调用聚合","【业务功能检查】
 - 返回 errorMsg 提示未传入测试要点
 - 不进入匹配",中
-合并测试阶段/绑定和关联/关联/统计与异常/空filePath,入参 filePath 为空或非字符串时返回「未传入测试案例文件」,linkAndAggregateCases 入参校验：!filePath/非 string → errorMsg「未传入测试案例文件」。,"步骤1:
+合并测试阶段/绑定和关联/关联/统计与异常/空filePath,入参 filePath 为空或非字符串时返回「未传入测试用例文件」,linkAndAggregateCases 入参校验：!filePath/非 string → errorMsg「未传入测试用例文件」。,"步骤1:
 传空 filePath
 步骤2:
 调用聚合","【业务功能检查】
 - 返回对应 errorMsg、total=0、data={}",中
 合并测试阶段/绑定和关联/关联/统计与异常/匹配异常,匹配过程抛错时 envelope 返回「匹配失败」错误,"linkAndAggregateCases：linkPointsToCases 抛错 → catch 返回 { total:0, errorMsg:""匹配失败: <msg>"", data:{} }。","步骤1:
-传入无法解析的损坏案例文件
+传入无法解析的损坏用例文件
 步骤2:
 调用聚合","【业务功能检查】
 - errorMsg 以「匹配失败」开头并含原始错误
 - 不向上抛未捕获异常",中
 合并测试阶段/绑定和关联/关联/统计与异常/一对一查询,getCaseOfPoint 与 getPointOfCase 在 1:1 下返回唯一对端,bindingStore 的 getCaseOfPoint 取 getBoundCasesOfPoint[0]；getPointOfCase 取 getBoundPointsOfCase[0]；未绑定返回 null。,"步骤1:
-绑定 要点X ↔ 案例A
+绑定 要点X ↔ 用例A
 步骤2:
 分别调用两查询
 步骤3:

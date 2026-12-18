@@ -69,7 +69,7 @@ vscode.commands.registerCommand('testcaseViewer.askChatAssistant', async () => {
     const selectedText = editor?.document.getText(editor.selection) || '';
 
     await vscode.commands.executeCommand('workbench.action.chat.open', {
-        query: `请帮我分析这段测试案例：\n${selectedText}`,
+        query: `请帮我分析这段测试用例：\n${selectedText}`,
         isPartialQuery: true  // 让用户确认后发送
     });
 });

@@ -1,11 +1,11 @@
 路径,测试名称,描述,步骤描述,预期结果,优先级
 合并测试阶段/推送时testcase_id校验/合法格式/标准UUID放行,标准 UUID 格式通过校验并路由到 testAgentMA,TESTCASE_ID_PATTERN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(TC|MA)[0-9a-f]{32})$/i；标准 UUID（8-4-4-4-12 十六进制带连字符）命中第一分支，FORMAT_VALIDATOR 放行。resolveRowSource 中 TC_SOURCE_PATTERN=/^TC[0-9a-f]{32}$/i 不命中 → 归 testAgentMA 批次。,"步骤1:
-新建案例文件（命令创建或手动均可），将某行 testcase_id 设为标准 UUID，如 123e4567-e89b-12d3-a456-426614174000
+新建用例文件（命令创建或手动均可），将某行 testcase_id 设为标准 UUID，如 123e4567-e89b-12d3-a456-426614174000
 步骤2:
 推送该文件并观察是否进入接口调用、归属哪个平台批次","【业务功能检查】
 - 该行通过 testcase_id 格式校验，不被拦截
 - 推送进入 testAgentMA 批次（非 testAgent，因其不是 TC 前缀）
-- 接口收到该案例数据，最终推送结果按行号正常呈现",高
+- 接口收到该用例数据，最终推送结果按行号正常呈现",高
 合并测试阶段/推送时testcase_id校验/合法格式/TC加32hex放行并路由Agent,TC 前缀加 32 位 hex 通过校验并路由到 testAgent,testcase_id 形如 TC + 32 位小写/大写 hex（TC_SOURCE_PATTERN 命中）→ resolveRowSource 返回 testAgent；同时 TESTCASE_ID_PATTERN 的 (TC|MA)[0-9a-f]{32} 分支也命中，FORMAT_VALIDATOR 放行。,"步骤1:
 将某行 testcase_id 设为 TC + 32 位 hex，如 TC1234567890abcdef1234567890abcdef12
 步骤2:
@@ -14,7 +14,7 @@
 - 来源判定为 testAgent，进入 testAgent 批次独立调用接口
 - 大小写不敏感：TC 与 tc 前缀均按同一规则处理",高
 合并测试阶段/推送时testcase_id校验/合法格式/MA加32hex放行并路由AgentMA,MA 前缀加 32 位 hex 通过校验并路由到 testAgentMA,testcase_id 形如 MA + 32 位 hex（由 genUuid / genUuidV4 自动生成，与扩展端一致）；TESTCASE_ID_PATTERN 的 (TC|MA)[0-9a-f]{32} 分支命中 → 放行，且因非 TC 前缀 → resolveRowSource 归 testAgentMA。,"步骤1:
-使用插件自动生成 testcase_id（命令创建案例文件时自动填充 MA+32hex），如 MAa1b2c3d4e5f60718293a4b5c6d7e8f90
+使用插件自动生成 testcase_id（命令创建用例文件时自动填充 MA+32hex），如 MAa1b2c3d4e5f60718293a4b5c6d7e8f90
 步骤2:
 推送并核对来源平台批次","【业务功能检查】
 - 自动生成的 MA+32hex 通过格式校验
@@ -54,24 +54,24 @@
 步骤2:
 推送并查看错误提示","【业务功能检查】
 - 空 testcase_id 行被拦截不进入接口
-- 提示包含具体行号，便于定位（如「案例 [xxx] 缺少 testcase_id」或等价空值提示）
+- 提示包含具体行号，便于定位（如「用例 [xxx] 缺少 testcase_id」或等价空值提示）
 - 其余有 testcase_id 的行正常推送",高
-合并测试阶段/推送时testcase_id校验/样例/中文长占位静默过滤,testcase_id 为「案例唯一标识，不可修改」时静默过滤不推送,filterTemplateExampleRows 基于 isSampleTsId 命中 TEMPLATE_EXAMPLE_TS_ID='案例唯一标识，不可修改'，将该行从推送数据静默剔除（不计入 failures、不调用接口）；其余真实行照常推送。,"步骤1:
-新建案例文件保留模板示例行（testcase_id=案例唯一标识，不可修改）并额外添加一条真实案例
+合并测试阶段/推送时testcase_id校验/样例/中文长占位静默过滤,testcase_id 为「用例唯一标识，不可修改」时静默过滤不推送,filterTemplateExampleRows 基于 isSampleTsId 命中 TEMPLATE_EXAMPLE_TS_ID='用例唯一标识，不可修改'，将该行从推送数据静默剔除（不计入 failures、不调用接口）；其余真实行照常推送。,"步骤1:
+新建用例文件保留模板示例行（testcase_id=用例唯一标识，不可修改）并额外添加一条真实用例
 步骤2:
 推送并核对结果","【业务功能检查】
 - 示例行被静默过滤，不进入后端推送
 - 提示「跳过 N 行样例数据」或等价信息（skipped 维度）
 - 真实行正常推送成功，total = 成功数 + 跳过数",高
-合并测试阶段/推送时testcase_id校验/样例/中文短占位静默过滤,testcase_id 为「案例唯一标识」短占位时同样静默过滤,isSampleTsId 同时命中 TEMPLATE_EXAMPLE_TS_ID_SHORT='案例唯一标识'（列名字段的中文注释文案可能残留在数据行），与长占位同属静默过滤策略。,"步骤1:
-将某行 testcase_id 改为「案例唯一标识」（不含「，不可修改」）
+合并测试阶段/推送时testcase_id校验/样例/中文短占位静默过滤,testcase_id 为「用例唯一标识」短占位时同样静默过滤,isSampleTsId 同时命中 TEMPLATE_EXAMPLE_TS_ID_SHORT='用例唯一标识'（列名字段的中文注释文案可能残留在数据行），与长占位同属静默过滤策略。,"步骤1:
+将某行 testcase_id 改为「用例唯一标识」（不含「，不可修改」）
 步骤2:
 推送并核对","【业务功能检查】
 - 短占位行同样被静默过滤不推送
 - 不会作为业务数据上报后端
 - 与长占位行为一致",中
 合并测试阶段/推送时testcase_id校验/样例/全样例终止不调接口,选中的全部为样例数据时终止推送并提示行号可跳转,过滤后无任何业务行（全部为样例占位）→ 终止推送并返回样例失败明细；不调用后端接口，弹窗以「为样例数据」汇总并列出具体行号，行号可点击跳转到主表。,"步骤1:
-新建案例文件后仅保留模板示例行，不添加任何真实案例
+新建用例文件后仅保留模板示例行，不添加任何真实用例
 步骤2:
 推送","【业务功能检查】
 - 推送被终止，不调用后端接口
@@ -173,7 +173,7 @@
 - 失败 2 行（英文占位、裸 hex），分别按 kind 列出
 - successCount + skipped + failures 总数对齐文件行数，无错位漏算",中
 合并测试阶段/界面图标显示/掩码标识/testagent掩码显示TA图标,testcase_id 为 testagent 掩码 uuid 时 testcase_id 列显示绿色「TA」小图标,编辑器在渲染 testcase_id 列单元格时调用 _detectTcMaskKind，对命中 _TC_AGENT_RE（TC 前缀 + testagent 掩码，如 TC00t000e00s000t00a000g00e000n00t0）的值返回 'mask'，并在内容前插入 xs-tc-badge xs-tc-badge-mask 徽标（内含 TA 字母，绿色椭圆）。,"步骤1:
-在案例文件中将某行 testcase_id 设为 testagent 掩码串，如 TC00t000e00s000t00a000g00e000n00t0
+在用例文件中将某行 testcase_id 设为 testagent 掩码串，如 TC00t000e00s000t00a000g00e000n00t0
 步骤2:
 打开/刷新表格编辑器，定位该 testcase_id 列单元格","【界面检查】
 - 该单元格 testcase_id 列左侧显示绿色「TA」小图标（椭圆徽标）
@@ -193,8 +193,8 @@
 - 三行 testcase_id 单元格均只显示纯文本，左侧无 TA 图标
 - 不产生任何掩码徽标元素（DOM 中无 xs-tc-badge）
 - 与掩码行的图标呈现形成清晰区分",中
-合并测试阶段/界面图标显示/无图标/空值与占位不显示图标,testcase_id 为空、占位（TESTCASE_ID / 案例唯一标识）时不显示掩码图标,空字符串经 trim 后为空，_detectTcMaskKind 直接返回 ''；英文占位 TESTCASE_ID、中文占位「案例唯一标识，不可修改」均不匹配掩码正则，不插入图标，保持纯文本或占位样式。,"步骤1:
-准备三行 testcase_id 分别为空、TESTCASE_ID、案例唯一标识，不可修改
+合并测试阶段/界面图标显示/无图标/空值与占位不显示图标,testcase_id 为空、占位（TESTCASE_ID / 用例唯一标识）时不显示掩码图标,空字符串经 trim 后为空，_detectTcMaskKind 直接返回 ''；英文占位 TESTCASE_ID、中文占位「用例唯一标识，不可修改」均不匹配掩码正则，不插入图标，保持纯文本或占位样式。,"步骤1:
+准备三行 testcase_id 分别为空、TESTCASE_ID、用例唯一标识，不可修改
 步骤2:
 刷新编辑器查看 testcase_id 列","【界面检查】
 - 三行 testcase_id 单元格均无 TA 掩码图标

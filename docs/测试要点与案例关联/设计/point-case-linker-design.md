@@ -1,6 +1,6 @@
-# 测试要点 ↔ 测试案例 关联匹配 — 设计文档
+# 测试要点 ↔ 测试用例 关联匹配 — 设计文档
 
-> 模块统称：**关联案例（Point-Case Linker）**
+> 模块统称：**关联用例（Point-Case Linker）**
 > 关联需求：[point-case-linker-requirements.md](../requirements/point-case-linker-requirements.md)
 > 主要文件：
 > - 引擎层：`src/utils/pointCaseLinker.ts`
@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph 绑定层[绑定层 · pointCaseBindingStore.ts]
-        B1[getCaseOfPoint<br/>md路径→案例文件绝对路径 \| null]
+        B1[getCaseOfPoint<br/>md路径→用例文件绝对路径 \| null]
         BF[(point-case-bindings.json)]
     end
 
@@ -57,7 +57,7 @@ flowchart TB
 
     subgraph 存储层
         FS[(测试要点 .md)]
-        CF[(测试案例 yaml/json/csv)]
+        CF[(测试用例 yaml/json/csv)]
     end
 
     A1 --> H1 --> G
@@ -81,8 +81,8 @@ flowchart TB
 
 - **UI 入口已收敛为命令面板单入口**（2026-07-25）：`handleLinkerDiagnostic` 经 `linkAndAggregateCases` 完成匹配聚合；历史右键入口 `handleViewLinkedCases` 已下线合并。
 - **`getLinkedCasesByMdFile` 是业务级"总闸"**：一个 md 路径进 → 约定 envelope 出，任何上层（Tree View、Webview、其他 handler）都可以直接调用。
-- **绑定层与引擎层完全解耦**：引擎层不关心"这些案例文件是怎么来的"，绑定层不关心"匹配算法如何做"。
-- **全链路 1:1 语义**：一个测试要点 md **最多**绑定一个测试案例文件，反之亦然。因此：
+- **绑定层与引擎层完全解耦**：引擎层不关心"这些用例文件是怎么来的"，绑定层不关心"匹配算法如何做"。
+- **全链路 1:1 语义**：一个测试要点 md **最多**绑定一个测试用例文件，反之亦然。因此：
   - 绑定层对外仅暴露 `getCaseOfPoint(mdPath): string | null`，直接返回单值
   - `linkAndAggregateCases(pointList, filePath)` 参数为**单个文件路径字符串**，内部直接调用引擎的 `linkPointsToCases`（单文件）
   - `handleLinkerDiagnostic` 命令面板亦强制单选 md 和 case 文件
@@ -92,7 +92,7 @@ flowchart TB
 
 ## 三、核心链路时序
 
-### 3.1 右键"查看关联案例"完整时序
+### 3.1 右键"查看关联用例"完整时序
 
 ```mermaid
 sequenceDiagram
@@ -115,7 +115,7 @@ sequenceDiagram
     PM-->>G: PointItem[]
     G->>BS: getCaseOfPoint(mdPath)
     BS-->>G: casePath \| null
-    G->>G: fs.existsSync 校验案例文件存在
+    G->>G: fs.existsSync 校验用例文件存在
     G->>L: pointList + casePath
     L->>EN: linkPointsToCases (单文件)
     EN->>EN: 解析文件+LRU缓存+匹配
@@ -138,7 +138,7 @@ sequenceDiagram
     H->>G: mdPath
     G->>BS: getCaseOfPoint
     BS-->>G: null
-    G-->>H: {total:0, errorMsg:"当前测试要点尚未绑定测试案例...", data:{}}
+    G-->>H: {total:0, errorMsg:"当前测试要点尚未绑定测试用例...", data:{}}
     Note over H: 弹 toast(warning) + 将 errorMsg + envelope JSON 写 Output Channel
 ```
 
@@ -154,9 +154,9 @@ interface LinkedCasesEnvelope {
     errorMsg: string;                                 // 无错为空串
     data: Record<string, LinkedCaseItem[]>;           // key: `${pointId}_${pointName}`
     stats?: {
-        totalRecords: number;                         // 案例文件总记录数
+        totalRecords: number;                         // 用例文件总记录数
         typeCount: { type1; type2; type3 };           // 分类型命中
-        totalOrphan: number;                          // 孤儿案例数
+        totalOrphan: number;                          // 孤儿用例数
         totalStripped: number;                        // 尾号剥离次数
         duplicatePointIds?: string[];                 // 脉数据信号：重复的 pointId
         multiHitCases?: string[];                     // 脉数据信号：同 case 被多个 point 命中
@@ -168,7 +168,7 @@ interface LinkedCaseItem {
     caseName: string;
     caseDetail: string;         // 【前置条件】...【预期结果】...
     type: 1 | 2 | 3;            // 匹配强度
-    filePath: string;           // 案例源文件绝对路径
+    filePath: string;           // 用例源文件绝对路径
 }
 ```
 
@@ -185,8 +185,8 @@ interface LinkedCaseItem {
 
 | 维度 | 约束 |
 |---|---|
-| 一个测试要点 md | **最多**绑定 1 个测试案例文件 |
-| 一个测试案例文件 | **最多**归属 1 个测试要点 md |
+| 一个测试要点 md | **最多**绑定 1 个测试用例文件 |
+| 一个测试用例文件 | **最多**归属 1 个测试要点 md |
 | 写入侧约束 | 若传入列表 > 1 直接抛错拒绝 |
 | 对外接口 | `getCaseOfPoint(mdPath)` / `getPointOfCase(casePath)`，直接返回单值或 `null` |
 
@@ -223,23 +223,23 @@ export async function getLinkedCasesByMdFile(
         return { total: 0, errorMsg: '未从 md 解析出测试点，请检查表头格式...', data: {} };
     }
 
-    // 3) 读绑定 → 唯一的案例文件绝对路径（1:1）
+    // 3) 读绑定 → 唯一的用例文件绝对路径（1:1）
     const casePath = getCaseOfPoint(mdPath);
     if (!casePath) {
         return {
             total: 0,
-            errorMsg: '当前测试要点尚未绑定测试案例，请选择文件右键绑定后再试',
+            errorMsg: '当前测试要点尚未绑定测试用例，请选择文件右键绑定后再试',
             data: {},
         };
     }
 
-    // 4) 校验案例文件在磁盘上仍存在
+    // 4) 校验用例文件在磁盘上仍存在
     try {
         if (!fs.existsSync(casePath) || !fs.statSync(casePath).isFile()) {
-            return { total: 0, errorMsg: '绑定的测试案例文件已缺失', data: {} };
+            return { total: 0, errorMsg: '绑定的测试用例文件已缺失', data: {} };
         }
     } catch {
-        return { total: 0, errorMsg: '绑定的测试案例文件已缺失', data: {} };
+        return { total: 0, errorMsg: '绑定的测试用例文件已缺失', data: {} };
     }
 
     // 5) 调底层单文件匹配 + 聚合
@@ -270,7 +270,7 @@ export async function linkAndAggregateCases(
         return { total: 0, errorMsg: '未传入任何测试要点', data: {} };
     }
     if (!filePath || typeof filePath !== 'string') {
-        return { total: 0, errorMsg: '未传入测试案例文件', data: {} };
+        return { total: 0, errorMsg: '未传入测试用例文件', data: {} };
     }
 
     // 单文件匹配
@@ -312,7 +312,7 @@ export async function linkAndAggregateCases(
 **设计要点**：
 1. **1:1 参数语义**：`filePath` 为**单个字符串**；如需 N:1 批量匹配，请另加批量函数，不要在此扩参数，避免语义漂移。
 2. **单文件无需去重**：直接把 `byPoint` 透传到 envelope，代码从 40+ 行压缩到 8 行。
-3. **`filePath` 挂在 item 上**：让 UI 端可以追溯每条案例的来源。
+3. **`filePath` 挂在 item 上**：让 UI 端可以追溯每条用例的来源。
 4. **异常边界收敛**：引擎抛错时以 envelope 形式返回，调用方永远不需要 try/catch。
 5. **脏数据信号透出**：把引擎的 `duplicatePointIds` / `multiHitCases` 透传到 `stats`，供上层做数据质量治理提示。
 6. **中文表头 CSV 兼容**：在调引擎前调用 `detectCsvHeaderOptions(filePath)`，把 `LinkOptions` 的字段名指向中文列，详见 §5.2.1。
@@ -324,14 +324,14 @@ export async function linkAndAggregateCases(
 **位置**：[linkerDiagnosticHandler.ts](../../src/handlers/linkerDiagnosticHandler.ts)
 **定位**：轻量嗅探函数，仅在应用层生效，**零改引擎、零改 parser**。
 
-**背景**：底层引擎按英文字段名（`parent_id` / `path` / `testcase_id` / `name`）取值；如果案例文件是「中文表头 CSV」（如 `examples/case_example.csv`），首行会是 `testcase_id,名称,路径,...`，直接用英文字段取值全部为空 → **0 命中**。
+**背景**：底层引擎按英文字段名（`parent_id` / `path` / `testcase_id` / `name`）取值；如果用例文件是「中文表头 CSV」（如 `examples/case_example.csv`），首行会是 `testcase_id,名称,路径,...`，直接用英文字段取值全部为空 → **0 命中**。
 
 ```ts
 /** 中文 CSV 表头到引擎字段的映射：只覆盖 linker 需要的四个字段 */
 const CN_HEADER_ALIAS = {
-    caseNameField: ['名称', '用例名称', '案例名称', '测试案例名称'],
-    pathField:     ['路径', '用例路径', '案例路径'],
-    caseIdField:   ['用例编号', '案例编号', 'testcase_id'],
+    caseNameField: ['名称', '用例名称', '用例名称', '测试用例名称'],
+    pathField:     ['路径', '用例路径', '用例路径'],
+    caseIdField:   ['用例编号', '用例编号', 'testcase_id'],
     parentIdField: ['父点编号', '所属要点', 'parent_id'],
 };
 
@@ -430,14 +430,14 @@ export async function parseMdToPointListSilent(mdPath: string): Promise<PointIte
 ### 5.4 引擎层入口 `linkPointsToCases`（单文件）
 
 **位置**：`src/utils/pointCaseLinker.ts`
-**定位**：解析单个案例文件、执行匹配的核心入口。1:1 语义下应用层直接调用此函数。
+**定位**：解析单个用例文件、执行匹配的核心入口。1:1 语义下应用层直接调用此函数。
 
 ```ts
 // 关键行为（对照需求 §3.5）：
 // 1. pointList 索引（pointIdMap / pointPathMap）内部一次性构建
-// 2. 案例文件解析走 LRU 缓存（key = filePath + mtimeMs + size）
+// 2. 用例文件解析走 LRU 缓存（key = filePath + mtimeMs + size）
 // 3. 单文件解析失败：抛出异常由上层聚合层转成 envelope.errorMsg
-// 4. 每个案例记录只做一遍匹配：先原值 parent_id 查、命中失败再剥离尾号 -N 查
+// 4. 每个用例记录只做一遍匹配：先原值 parent_id 查、命中失败再剥离尾号 -N 查
 //    parent_id 完全失败才落到 path 兜底 (→ type=2)
 export async function linkPointsToCases(
     filePath: string,
@@ -465,8 +465,8 @@ export async function linkPointsToCasesBatch(
 **LRU 缓存**：key = `filePath + mtimeMs + size`，容量 64，文件保存即自动失效；`clearLinkerCache()` 提供测试/热更手动清理。
 
 > **⚠️ 缓存实时性说明**：LRU 用 mtimeMs 判定失效，因此
-> - 外部工具（脚本、Git）改动案例文件 → mtime 变了 → 自动重解析，✅ 安全
-> - VSCode 内编辑但**未保存** → mtime 未变，读到的是磁盘旧内容 → 请**保存后再查看关联案例**
+> - 外部工具（脚本、Git）改动用例文件 → mtime 变了 → 自动重解析，✅ 安全
+> - VSCode 内编辑但**未保存** → mtime 未变，读到的是磁盘旧内容 → 请**保存后再查看关联用例**
 
 ---
 
@@ -486,7 +486,7 @@ export function setPointCases(pointAbsPath: string, cases: string[]): void;
 
 **契约**：
 - **入参**：测试要点 md 的绝对路径
-- **出参**：对应的**唯一**测试案例文件绝对路径；无绑定或读文件失败均返回 `null`
+- **出参**：对应的**唯一**测试用例文件绝对路径；无绑定或读文件失败均返回 `null`
 - **不做**：不做存在性校验（交给调用方按需 stat，避免多次 IO）
 - **写入侧不变性**：`setPointCases(pointAbsPath, cases)` 若 `cases.length > 1` 直接抛错，从源头保证 1:1
 
@@ -497,7 +497,7 @@ export function setPointCases(pointAbsPath: string, cases: string[]): void;
 保留在 [linkerDiagnosticHandler.ts](../../src/handlers/linkerDiagnosticHandler.ts) 内的两个函数，标注 `@ts-eslint-disable-line unused-vars`：
 
 ```ts
-function locateCaseDir(mdPath: string): string | null;     // 向上找「测试案例」目录
+function locateCaseDir(mdPath: string): string | null;     // 向上找「测试用例」目录
 async function collectCaseFiles(dir: string, out: string[]): Promise<void>;  // 递归收集 yaml/yml/json/csv
 ```
 
@@ -530,9 +530,9 @@ flowchart TD
     C1 -- 是 --> C2{pointList 非空?}
     C2 -- 否 --> E2[errorMsg: 未从 md 解析出测试点...]
     C2 -- 是 --> C3{存在绑定?}
-    C3 -- 否 --> E3[errorMsg: 当前测试要点尚未绑定测试案例...]
-    C3 -- 是 --> C4{案例文件仍存在?}
-    C4 -- 否 --> E4[errorMsg: 绑定的测试案例文件已缺失]
+    C3 -- 否 --> E3[errorMsg: 当前测试要点尚未绑定测试用例...]
+    C3 -- 是 --> C4{用例文件仍存在?}
+    C4 -- 否 --> E4[errorMsg: 绑定的测试用例文件已缺失]
     C4 -- 是 --> C5{引擎调用是否抛错?}
     C5 -- 是 --> E5[errorMsg: 匹配失败: xxx]
     C5 -- 否 --> OK[返回聚合结果]
@@ -559,15 +559,15 @@ flowchart TD
 | 指标 | 说明 |
 |---|---|
 | 索引构建 | O(P)，pointList 索引在单次调用开头一次性构建 |
-| 匹配 | O(C × k)，C 为案例记录数，k 为 `parent_id` 多值数（多数为 1） |
-| IO 并发度 | 1:1 语义下每次仅解析一个案例文件，无并发意义 |
+| 匹配 | O(C × k)，C 为用例记录数，k 为 `parent_id` 多值数（多数为 1） |
+| IO 并发度 | 1:1 语义下每次仅解析一个用例文件，无并发意义 |
 | 缓存 | LRU=64，`filePath + mtimeMs + size` 复合 key，文件保存后即失效 |
 | 参考耗时（热调用） | P=1000 × C=10000 < 30 ms（不含首次 IO） |
 | 缓存实时性 | 依赖 mtimeMs；VSCode 内未保存的编辑不生效，请先保存 |
 
 ---
 
-## 八、埋点事件（关联案例部分）
+## 八、埋点事件（关联用例部分）
 
 ### 8.1 事件全景
 
@@ -588,9 +588,9 @@ flowchart TD
 └──────────────────────────────────────────────────────────────────────┘
 
 ┌───────────── 公共方法层（基于 linker 的下游能力） ───────────┐
-│  pointCaseDeleter.done   删除关联案例完成（命中 0 条也上报）；含测试   │
-│                          任务 / 要点 / 案例 / 性能 四块完整字段。参 8.5。│
-│  pointCaseDeleter.error  删除关联案例抛异常（入参非法 / 未绑定 /       │
+│  pointCaseDeleter.done   删除关联用例完成（命中 0 条也上报）；含测试   │
+│                          任务 / 要点 / 用例 / 性能 四块完整字段。参 8.5。│
+│  pointCaseDeleter.error  删除关联用例抛异常（入参非法 / 未绑定 /       │
 │                          文件不存在 / 解析失败）                          │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -603,13 +603,13 @@ flowchart TD
 
 ```mermaid
 flowchart TB
-    A["用户触发<br/>『查看关联测试案例』命令"] --> B["handleLinkerDiagnostic()<br/>应用层命令入口"]
+    A["用户触发<br/>『查看关联测试用例』命令"] --> B["handleLinkerDiagnostic()<br/>应用层命令入口"]
     B --> C["getLinkedCasesByMdFile(mdPath)<br/>业务级一站入口"]
     C --> D["linkPointsToCases()<br/>引擎层单文件匹配"]
 
     D -.每次必发.-> E(["pointCaseLinker.done<br/>fileExt / pointCount / totalRecords /<br/>matchedRecords / orphanRecords /<br/>type1-3 / strippedParentIds"])
     D -.重复 pointId.-> F(["pointCaseLinker.duplicatePointId<br/>fileExt / dupCount"])
-    D -.一案例命中多要点.-> G(["pointCaseLinker.multiHitCase<br/>fileExt / caseCount"])
+    D -.一用例命中多要点.-> G(["pointCaseLinker.multiHitCase<br/>fileExt / caseCount"])
 
     C -.envelope.errorMsg.-> H(["linkerDiagnostic.linkerError<br/>errorMessage / stackHead /<br/>mdFile / costMs"])
     C -.流程正常完成.-> I(["linkerDiagnostic.done<br/>mdFile / caseFile /<br/>matchedPointKeys / totalRecords /<br/>matched / costMs"])
@@ -643,9 +643,9 @@ flowchart TB
 | 字段 | 类型 | 含义 |
 |---|---|---|
 | `mdFile` | string | md 文件名 |
-| `caseFile` | string | 用户选择的案例文件名 |
+| `caseFile` | string | 用户选择的用例文件名 |
 | `matchedPointKeys` | string | envelope.data 里的 point 键数（“有命中的要点数”、≤ pointList 总数）|
-| `totalRecords` | string | 案例文件总记录数 |
+| `totalRecords` | string | 用例文件总记录数 |
 | `matched` | string | 命中的记录数 |
 | `costMs` | string | 端到端耗时（ms）|
 
@@ -666,9 +666,9 @@ flowchart TB
 
 | 字段 | 类型 | 含义 | 备注 |
 |---|---|---|---|
-| `fileExt` | string | 案例文件扩展名 | `.yaml` / `.yml` / `.json` / `.csv` |
+| `fileExt` | string | 用例文件扩展名 | `.yaml` / `.yml` / `.json` / `.csv` |
 | `pointCount` | string | 传入的 pointList 长度 | |
-| `totalRecords` | string | 案例文件解析后的总记录数 | |
+| `totalRecords` | string | 用例文件解析后的总记录数 | |
 | `matchedRecords` | string | 至少命中一次的记录数 | |
 | `orphanRecords` | string | 完全未命中的记录数（既没 parent_id 也没 path 命中） | 关键治理指标 |
 | `type1` | string | type=1（parent_id + path 同点）命中数 | 最强匹配 |
@@ -683,7 +683,7 @@ flowchart TB
 
 | 字段 | 含义 |
 |---|---|
-| `fileExt` | 案例文件扩展名 |
+| `fileExt` | 用例文件扩展名 |
 | `dupCount` | 重复 pointId 的种类数 |
 
 #### `pointCaseLinker.multiHitCase`（引擎层 · 错误事件，条件发）
@@ -692,7 +692,7 @@ flowchart TB
 
 | 字段 | 含义 |
 |---|---|
-| `fileExt` | 案例文件扩展名 |
+| `fileExt` | 用例文件扩展名 |
 | `caseCount` | 跨点重命中的 case 数量 |
 
 #### `pointCaseLinker.fileError`（引擎层 · 错误事件，预留）
@@ -726,14 +726,14 @@ strippedParentIds = "0"
 
 若观测到 CSV 用户的 `orphanRecords / totalRecords` 显著偏高，说明用户模板里连"路径"列也缺失或格式不匹配，可作为**产品侧引导补列**的信号。
 
-### 8.5 删除案例（deleter）埋点
+### 8.5 删除用例（deleter）埋点
 
 > **模块**：[src/utils/pointCaseDeleter.ts](../../src/utils/pointCaseDeleter.ts)
 >
-> **公共方法（单点）** `deleteCasesByPoint(pointFilePath, point, taskInfo?)` —— 删除单个要点关联的所有案例。
-> **公共方法（多点）** `deleteCasesByPoints(pointFilePath, { points }, taskInfo?)` —— 一次调用删除**多个要点**关联的所有案例，要点之间为**并集**语义（命中任一要点的案例即删除，同一案例命中多个要点也只删一次）。`deleteCasesByPoint` 内部委托 `deleteCasesByPoints({ points: [point] })`，二者行为一致。
+> **公共方法（单点）** `deleteCasesByPoint(pointFilePath, point, taskInfo?)` —— 删除单个要点关联的所有用例。
+> **公共方法（多点）** `deleteCasesByPoints(pointFilePath, { points }, taskInfo?)` —— 一次调用删除**多个要点**关联的所有用例，要点之间为**并集**语义（命中任一要点的用例即删除，同一用例命中多个要点也只删一次）。`deleteCasesByPoint` 内部委托 `deleteCasesByPoints({ points: [point] })`，二者行为一致。
 >
-> **场景**：外部调用方（Tree/CodeLens/命令等）根据「测试要点」删除其关联的所有测试案例。该方法**基于 linker 的匹配语义**（type=1/2/3），但独立于「查看关联案例」链路，因此有独立的两个埋点事件。多要点场景额外增加一条聚合事件。
+> **场景**：外部调用方（Tree/CodeLens/命令等）根据「测试要点」删除其关联的所有测试用例。该方法**基于 linker 的匹配语义**（type=1/2/3），但独立于「查看关联用例」链路，因此有独立的两个埋点事件。多要点场景额外增加一条聚合事件。
 
 #### `pointCaseDeleter.done`（公共方法层 · 正常事件 · 逐要点口径）
 **位置**：[pointCaseDeleter.ts](../../src/utils/pointCaseDeleter.ts) · `emitDoneTelemetry`
@@ -743,24 +743,24 @@ strippedParentIds = "0"
 |---|---|---|---|
 | **测试任务维度** | `testTaskNo` | string | 调用方传入的测试任务编号，缺省 `""` |
 | | `subTestTaskId` | string | 调用方传入的子任务 ID，缺省 `""` |
-| | `artifactId` | string | 调用方传入的产出物 ID；**缺省时以案例文件 basename 兜底** |
+| | `artifactId` | string | 调用方传入的产出物 ID；**缺省时以用例文件 basename 兜底** |
 | **要点维度** | `pointId` | string | 入参 `pointId`（原文，可空） |
 | | `pointName` | string | 入参 `pointName`（原文，可空） |
 | | `pointPath` | string | 入参 `pointPath`（**上报原文**，未做归一化，可空） |
-| **案例维度** | `fileExt` | string | 案例文件扩展名（`.yaml` / `.json` / `.csv`） |
-| | `deletedCount` | string | 实际被删除案例数（核心业务指标） |
-| | `totalRecords` | string | 案例文件原总行数 |
+| **用例维度** | `fileExt` | string | 用例文件扩展名（`.yaml` / `.json` / `.csv`） |
+| | `deletedCount` | string | 实际被删除用例数（核心业务指标） |
+| | `totalRecords` | string | 用例文件原总行数 |
 | | `remainingRecords` | string | 删除后剩余行数 |
 | | `type1` | string | type=1（parent_id + path 同点）命中数 |
 | | `type2` | string | type=2（仅 path 兜底）命中数 |
 | | `type3` | string | type=3（仅 parent_id 命中）命中数 |
 | **性能** | `costMs` | string | 端到端耗时（ms），含匹配 + 落盘 + 追踪存储同步 |
 
-> **关于 taskInfo 的来源约定**：deleter 采用 **Q2-a 决策**——`taskInfo` 由调用方通过入参传入，模块内部**不主动**反查 `taskInfoStore` 或 workspace API，以保持模块解耦与单元测试友好。若调用方未提供，字段以空串上报，但 `artifactId` 会自动使用案例文件 basename 兜底，避免完全丢失产出物维度。
+> **关于 taskInfo 的来源约定**：deleter 采用 **Q2-a 决策**——`taskInfo` 由调用方通过入参传入，模块内部**不主动**反查 `taskInfoStore` 或 workspace API，以保持模块解耦与单元测试友好。若调用方未提供，字段以空串上报，但 `artifactId` 会自动使用用例文件 basename 兜底，避免完全丢失产出物维度。
 
 #### `pointCaseDeleter.error`（公共方法层 · 错误事件）
 **位置**：[pointCaseDeleter.ts](../../src/utils/pointCaseDeleter.ts) · `emitErrorTelemetry`
-**触发**：`deleteCasesByPoint` 抛任何异常时统一上报（入参非法 / 未绑定案例文件 / 案例文件不存在 / 文件类型不支持 / 解析或保存失败）
+**触发**：`deleteCasesByPoint` 抛任何异常时统一上报（入参非法 / 未绑定用例文件 / 用例文件不存在 / 文件类型不支持 / 解析或保存失败）
 
 | 字段 | 类型 | 含义 |
 |---|---|---|
@@ -768,11 +768,11 @@ strippedParentIds = "0"
 | `stackHead` | string | Error 栈顶部行，用于定位抛点 |
 | `testTaskNo` | string | 调用方传入的 taskInfo.testTaskNo（缺省 `""`）|
 | `subTestTaskId` | string | 调用方传入的 taskInfo.subTestTaskId（缺省 `""`）|
-| `artifactId` | string | 优先 taskInfo.artifactId，其次案例文件 basename，均无则 `""` |
+| `artifactId` | string | 优先 taskInfo.artifactId，其次用例文件 basename，均无则 `""` |
 | `pointId` | string | 入参 pointId（原文，可空）|
 | `pointName` | string | 入参 pointName（原文，可空）|
 | `pointPath` | string | 入参 pointPath（原文，可空）|
-| `fileExt` | string | 案例文件扩展名（若尚未定位到案例文件则 `""`）|
+| `fileExt` | string | 用例文件扩展名（若尚未定位到用例文件则 `""`）|
 
 #### `pointCaseDeleter.done.aggregate`（公共方法层 · 正常事件 · 聚合口径）
 **位置**：[pointCaseDeleter.ts](../../src/utils/pointCaseDeleter.ts) · `emitAggregateDoneTelemetry`
@@ -782,21 +782,21 @@ strippedParentIds = "0"
 |---|---|---|---|
 | **测试任务维度** | `testTaskNo` | string | 调用方传入的测试任务编号，缺省 `""` |
 | | `subTestTaskId` | string | 调用方传入的子任务 ID，缺省 `""` |
-| | `artifactId` | string | 调用方传入的产出物 ID；**缺省时以案例文件 basename 兜底** |
+| | `artifactId` | string | 调用方传入的产出物 ID；**缺省时以用例文件 basename 兜底** |
 | **多要点维度** | `pointCount` | string | 本次传入的要点个数 |
 | | `pointId` | string | 各要点 `pointId` 以 `\|` 拼接（原文，可空项留空） |
 | | `pointName` | string | 各要点 `pointName` 以 `\|` 拼接 |
 | | `pointPath` | string | 各要点 `pointPath` 以 `\|` 拼接（**上报原文**，未归一化） |
-| **案例维度** | `fileExt` | string | 案例文件扩展名（`.yaml` / `.json` / `.csv`） |
-| | `deletedCount` | string | **全局去重**后实际被删除案例数（核心业务指标，已消除重叠命中的重复） |
-| | `totalRecords` | string | 案例文件原总行数 |
+| **用例维度** | `fileExt` | string | 用例文件扩展名（`.yaml` / `.json` / `.csv`） |
+| | `deletedCount` | string | **全局去重**后实际被删除用例数（核心业务指标，已消除重叠命中的重复） |
+| | `totalRecords` | string | 用例文件原总行数 |
 | | `remainingRecords` | string | 删除后剩余行数 |
 | | `type1` | string | 全局合并的 type=1 命中数 |
 | | `type2` | string | 全局合并的 type=2 命中数 |
 | | `type3` | string | 全局合并的 type=3 命中数 |
 | **性能** | `costMs` | string | **真实**端到端耗时（ms），含匹配 + 落盘 + 追踪存储同步 |
 
-> **与逐要点 `done` 的口径差异**：逐要点 `done` 的 `deletedCount` 是「该要点自身命中数」（重叠场景下多个要点会重复计入同一案例），而 `done.aggregate` 的 `deletedCount` 是「并集去重后的真实删除数」。观测"实际删了多少条"应以 `done.aggregate.deletedCount` 为准；观测"每个要点的命中分布"才用逐要点 `done`。
+> **与逐要点 `done` 的口径差异**：逐要点 `done` 的 `deletedCount` 是「该要点自身命中数」（重叠场景下多个要点会重复计入同一用例），而 `done.aggregate` 的 `deletedCount` 是「并集去重后的真实删除数」。观测"实际删了多少条"应以 `done.aggregate.deletedCount` 为准；观测"每个要点的命中分布"才用逐要点 `done`。
 
 #### 8.5.1 触发关系图
 
@@ -807,7 +807,7 @@ flowchart TB
     C -.points 空 / 单点 pointId+pointPath 均空.-> ERR1(["pointCaseDeleter.error"])
     C -->|OK| D["getCaseOfPoint<br/>解析绑定"]
     D -.未绑定.-> ERR2(["pointCaseDeleter.error"])
-    D -->|已绑定| E{"案例文件存在?"}
+    D -->|已绑定| E{"用例文件存在?"}
     E -.不存在.-> ERR3(["pointCaseDeleter.error"])
     E -->|存在| F["withFileLock 加锁"]
     F --> G["parse → 逐要点 match（并集去重）→ splice → save"]
@@ -864,7 +864,7 @@ flowchart TB
 | [src/handlers/linkerDiagnosticHandler.ts](../../src/handlers/linkerDiagnosticHandler.ts) | 应用层 · 两个命令入口 + 三个公共方法 |
 | [src/utils/pointCaseLinker.ts](../../src/utils/pointCaseLinker.ts) | 引擎层 · 匹配算法 + LRU 缓存 |
 | [src/utils/pointCaseBindingStore.ts](../../src/utils/pointCaseBindingStore.ts) | 绑定层 · bindings 文件读写 |
-| `<workspace>/.plugin/.tms/point-case-bindings.json` | 运行时存储 · md → 案例文件映射 |
+| `<workspace>/.plugin/.tms/point-case-bindings.json` | 运行时存储 · md → 用例文件映射 |
 | [docs/requirements/point-case-linker-requirements.md](../requirements/point-case-linker-requirements.md) | 引擎层需求文档 |
 | `src/test/pointCaseLinker.test.ts` | 引擎层单元测试（19 项） |
 | `src/test/pointCaseLinker.integration.test.ts` | 引擎层真实样例集成验证（yaml/json/csv 三类共 1000 条） |

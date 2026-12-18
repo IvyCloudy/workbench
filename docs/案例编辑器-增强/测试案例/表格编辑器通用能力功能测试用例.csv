@@ -1,6 +1,6 @@
 ﻿路径,测试名称,描述,步骤描述,预期结果,优先级
 合并测试阶段/表格编辑器通用能力/行操作/右键插入单行默认,右键菜单在下方插入单行为默认行为,"右键菜单提供「在下方插入」项，内嵌数字输入框默认 1；action=insertRow(S._ctxRow+1, 1)。insertRow 在 at 处 splice 插入空行，新建行 testcase_id 经 genUuidV4() 重新生成（非空且唯一），并同步行高/_rowExpanded/选中集下移（_shiftRowIdxHighlights）。","步骤1:
-打开一个 YAML/JSON 案例文件（≥3 行数据）
+打开一个 YAML/JSON 用例文件（≥3 行数据）
 步骤2:
 右键第 2 行数据（非表头）
 步骤3:
@@ -26,7 +26,7 @@
 - 下方所有行的修改/高亮/选中索引同步下移，不出现错位或丢失
 - 主表行数 +1",中
 合并测试阶段/表格编辑器通用能力/行操作/插入行同步明细表与集合索引,插入行同步明细表并保持修改高亮集合索引,insertRow 在插入位置同步 rawRowGroups/rawRowTypes 插入空条目，保证与主表 rows 长度一致，避免 buildRowDetailSignature 按行索引误读其他行的明细数据；同时通过 _shiftRowIdxHighlights 把 _addedRowSet/_highlightedCells/_mods 的索引统一偏移。,"步骤1:
-准备一个含 steps 明细的案例文件（多行，部分行已标记修改/高亮）
+准备一个含 steps 明细的用例文件（多行，部分行已标记修改/高亮）
 步骤2:
 在中间某行右键「在下方插入」
 步骤3:

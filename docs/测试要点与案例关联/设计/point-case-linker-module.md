@@ -1,5 +1,5 @@
 
-# 测试要点 ⇄ 测试案例 关联匹配模块 · 架构与实现逻辑
+# 测试要点 ⇄ 测试用例 关联匹配模块 · 架构与实现逻辑
 
 > 面向读者：既服务于 code reviewer / 新成员快速了解，也服务于未来接手的开发者深挖细节。  
 > 姐妹文档：[point-case-linker-design.md](./point-case-linker-design.md)（侧重**契约与设计约束**）  
@@ -9,7 +9,7 @@
 
 ## 一、模块全景
 
-关联匹配模块解决的核心问题：**「测试要点 md」 与 「测试案例 yaml/json/csv」之间的自动映射与匹配**。围绕这个目标，模块被切成四层，边界清晰、职责单一：
+关联匹配模块解决的核心问题：**「测试要点 md」 与 「测试用例 yaml/json/csv」之间的自动映射与匹配**。围绕这个目标，模块被切成四层，边界清晰、职责单一：
 
 ```mermaid
 flowchart TB
@@ -48,7 +48,7 @@ flowchart TB
 
     subgraph L4["存储层"]
         FS[("测试要点 .md")]
-        CF[("测试案例 yaml/json/csv")]
+        CF[("测试用例 yaml/json/csv")]
     end
 
     C2 --> H2 --> G
@@ -77,7 +77,7 @@ flowchart TB
 | **UI 层** | `package.json` | 命令注册、菜单/命令面板 when 条件 | 任何业务逻辑 |
 | **应用层** | `src/handlers/linkerDiagnosticHandler.ts` | md 解析、编排调用、聚合成 envelope、Output/Console 输出、埋点 | 不做匹配算法，不直接读写绑定文件 |
 | **绑定层** | `src/utils/pointCaseBindingStore.ts` | 读写 `.plugin/.tms/point-case-bindings.json`、维护 1:1 语义、O(1) 装饰器查询 | 不关心匹配算法，不解析 md/case 文件 |
-| **引擎层** | `src/utils/pointCaseLinker.ts` | 索引构建、案例文件解析（含 LRU 缓存）、三档匹配算法、脏数据信号统计、埋点 | 不弹 UI、不读绑定关系、不知道 md 是什么 |
+| **引擎层** | `src/utils/pointCaseLinker.ts` | 索引构建、用例文件解析（含 LRU 缓存）、三档匹配算法、脏数据信号统计、埋点 | 不弹 UI、不读绑定关系、不知道 md 是什么 |
 
 > **一句话总结**：应用层是**编排者**、绑定层是**关系管家**、引擎层是**匹配计算器**、存储层是**只读事实**。
 
@@ -85,7 +85,7 @@ flowchart TB
 
 ## 二、核心数据流
 
-以最常见的调用路径（右键"查看关联案例" / 命令面板"关联匹配诊断"）为例，展示 md → envelope 全过程：
+以最常见的调用路径（右键"查看关联用例" / 命令面板"关联匹配诊断"）为例，展示 md → envelope 全过程：
 
 ```mermaid
 sequenceDiagram
@@ -114,7 +114,7 @@ sequenceDiagram
         G-->>H: envelope: errorMsg="未绑定"
         H->>OUT: 打印 envelope
     else
-        G->>G: fs.existsSync 校验案例文件
+        G->>G: fs.existsSync 校验用例文件
         G->>LA: pointList + casePath
         LA->>DH: 探测中文表头（仅 .csv）
         DH-->>LA: LinkOptions 覆盖 | undefined
@@ -146,7 +146,7 @@ sequenceDiagram
 | ② mdPath 校验 | 空值 / 非 `.md` 后缀直接短路，返回统一 errorMsg |
 | ③ md 静默解析 | 抽"功能条目"作 pointPath 前缀 + 抽 markdown 表格取 `pointId / pointName`，全过程不弹 UI |
 | ⑤ 绑定查询 | 走绑定层的内存缓存（mtime 校验），一般 O(1)，落盘 IO 只在缓存失效时发生 |
-| ⑦ 案例文件存在性 | 用 `fs.existsSync + statSync.isFile()` 一次系统调用完成 |
+| ⑦ 用例文件存在性 | 用 `fs.existsSync + statSync.isFile()` 一次系统调用完成 |
 | ⑧ 中文表头嗅探 | 只读首行 ≤8KB，判断是否为中文 CSV，是则改写 `LinkOptions` 字段名 |
 | ⑩ 索引构建 | 一次遍历 pointList 建两张 Map（pointId → 点、归一化 pointPath → 点） |
 | ⑪⑫ 缓存命中 | 用 `filePath + mtime + size` 复合校验，热调用几乎零成本 |
@@ -177,7 +177,7 @@ sequenceDiagram
 #### 3.2.1 `handleLinkerDiagnostic()` — 命令面板入口
 - 从 `vscode.window.activeTextEditor.document.uri.fsPath` 取 mdPath，不命中时从 `tabGroups.activeTab.input.uri` 兜底（兼容 xmind 自定义编辑器场景）
 - 三重校验：非空、`.md` / `.xmind` 后缀、命中正则 `测试任务/<任务名>/测试大纲/xxx.(md|xmind)`
-- 调 `getLinkedCasesByMdFile(mdPath)` → envelope：绑定读取、案例文件存在性校验、匹配聚合都在公共方法内一次完成
+- 调 `getLinkedCasesByMdFile(mdPath)` → envelope：绑定读取、用例文件存在性校验、匹配聚合都在公共方法内一次完成
 - 从 envelope 首个 item 的 `filePath` 回溯 casePath 用于日志展示（1:1 语义下所有 item 的 filePath 相同）
 - **输出规格**：TC-Linker 前缀 + JSON 分块（envelope 完整 JSON + stats 完整 JSON），无人类可读摘要杂音
 - Output Channel 自动弹出（`ch.show(true)`），面板名为 `TestCase Linker 诊断`
@@ -192,7 +192,7 @@ sequenceDiagram
 2. 扩展名分派（当前仅 `.md`，未来 `.xmind` 走另一分支）
 3. `parseMdToPointListSilent` 抽 pointList，空则报错
 4. `getCaseOfPoint` 读绑定，无绑定则报错
-5. 校验案例文件在磁盘上仍存在，最后调 `linkAndAggregateCases`
+5. 校验用例文件在磁盘上仍存在，最后调 `linkAndAggregateCases`
 
 #### 3.2.4 `linkAndAggregateCases(pointList, filePath)` — 纯函数聚合
 无 IO、无 VSCode 依赖，可在任何环境（单测、Webview、Tree View）复用。
@@ -216,15 +216,15 @@ sequenceDiagram
 - pointId 为空可用 pointName 兜底（保证仅有名称的要点也能通过 path 匹配 type=2）
 
 #### 3.2.6 `detectCsvHeaderOptions(csv)` — 中文表头嗅探
-底层引擎默认按英文字段名（`parent_id / path / testcase_id / name`）取值。当案例文件是"中文表头 CSV"（如 `名称,路径,前置条件,...`），引擎会全部取空 → 0 命中。
+底层引擎默认按英文字段名（`parent_id / path / testcase_id / name`）取值。当用例文件是"中文表头 CSV"（如 `名称,路径,前置条件,...`），引擎会全部取空 → 0 命中。
 
 嗅探函数只做一件事：**读 CSV 首行 ≤ 8KB → 判断有无中文 → 匹配到中文列名则返回 `Partial<LinkOptions>` 覆盖字段名**。
 
 | 引擎字段 | 中文别名候选 |
 |---|---|
-| `caseNameField` | 名称 / 用例名称 / 案例名称 / 测试案例名称 |
-| `pathField` | 路径 / 用例路径 / 案例路径 |
-| `caseIdField` | 用例编号 / 案例编号 / testcase_id |
+| `caseNameField` | 名称 / 用例名称 / 用例名称 / 测试用例名称 |
+| `pathField` | 路径 / 用例路径 / 用例路径 |
+| `caseIdField` | 用例编号 / 用例编号 / testcase_id |
 | `parentIdField` | 父点编号 / 所属要点 / parent_id |
 | `preconditionFields` | 前置条件 / 前置 / preconditions / pre_condition（数组） |
 | `expectedFields` | 预期结果 / 预期 / expected / expectedResult（数组） |
@@ -245,7 +245,7 @@ sequenceDiagram
   "bindings": [
     {
       "point": "测试任务/TT001/测试大纲/登录.md",
-      "cases": ["测试任务/TT001/测试案例/login.yaml"],
+      "cases": ["测试任务/TT001/测试用例/login.yaml"],
       "updatedAt": 1720000000000
     }
   ]
@@ -314,7 +314,7 @@ buildIndex → loadRecords → matchCore → emitTelemetry
 
 **要点**：pointId 为空的点仍会进入 `byPath`（保证无编号的要点也能通过 path 匹配 type=2）。
 
-#### 3.4.2 案例文件解析 + LRU 缓存 `loadRecords`
+#### 3.4.2 用例文件解析 + LRU 缓存 `loadRecords`
 ```ts
 async function loadRecords(filePath, enableCache) {
     if (enableCache) {
@@ -476,8 +476,8 @@ sequenceDiagram
 - **用户几乎感觉不到它的存在**；诊断入口移除了「是否清缓存」QuickPick 后，如需观察真实解析耗时，请**保存 md/case 触发 mtime 变化**，或通过命令面板执行 `TestCase Viewer: Reload Window` 让整个进程重启
 
 **已知边界**：
-- ✅ 外部工具（脚本、Git）改动案例文件 → mtime 变了 → 自动重解析
-- ⚠️ VSCode 内编辑但**未保存** → mtime 未变 → 读到磁盘旧内容 → 请**保存后再查看关联案例**
+- ✅ 外部工具（脚本、Git）改动用例文件 → mtime 变了 → 自动重解析
+- ⚠️ VSCode 内编辑但**未保存** → mtime 未变 → 读到磁盘旧内容 → 请**保存后再查看关联用例**
 
 ### 4.2 绑定层 `cacheByRoot`
 
@@ -502,7 +502,7 @@ sequenceDiagram
 | 特性 | fileCache | cacheByRoot | globalBoundFileMap |
 |---|---|---|---|
 | 层 | 引擎 | 绑定 | 绑定 |
-| Value 语义 | 案例文件解析结果 | 整份绑定 JSON | 已绑定文件 O(1) 元信息 |
+| Value 语义 | 用例文件解析结果 | 整份绑定 JSON | 已绑定文件 O(1) 元信息 |
 | 失效判据 | mtime + size | mtime | 5s TTL + 显式 invalidate |
 | 容量上限 | 64（LRU 淘汰） | 无（每 workspace 一条） | 无（每 5s 重建） |
 | 落盘 | 否 | 否 | 否 |
@@ -545,7 +545,7 @@ sequenceDiagram
 | 单测 | 覆盖 |
 |---|---|
 | [src/test/pointCaseLinker.test.ts](../../src/test/pointCaseLinker.test.ts) | 引擎层 19 项：基础三档匹配、parent_id 数组/字符串/尾号剥离、path 归一化、重复 pointId、multiHit、缓存命中 |
-| [src/test/pointCaseLinker.integration.test.ts](../../src/test/pointCaseLinker.integration.test.ts) | 引擎层真实样例集成验证：yaml/json/csv 三类共 1000 条案例 + 200 个点，验证缓存命中 |
+| [src/test/pointCaseLinker.integration.test.ts](../../src/test/pointCaseLinker.integration.test.ts) | 引擎层真实样例集成验证：yaml/json/csv 三类共 1000 条用例 + 200 个点，验证缓存命中 |
 | [src/test/linkerDiagnosticHandler.chineseCsv.test.ts](../../src/test/linkerDiagnosticHandler.chineseCsv.test.ts) | 应用层：中文表头 CSV → type=2 兜底命中 + 英文表头回归 |
 
 ## 附录 C：常见问题排查

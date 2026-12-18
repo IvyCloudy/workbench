@@ -16,7 +16,7 @@ type MsgType = 'success' | 'error' | 'warning' | 'info';
 
 /** 推送失败条目 */
 interface PushFailure {
-    tsId: string;    // 测试案例 TS-ID
+    tsId: string;    // 测试用例 TS-ID
     reason: string;  // 失败原因
     rowIndex?: number;
 }
@@ -129,7 +129,7 @@ showPushErrorModal(
 import { showPushErrorModal } from '../utils/message';
 
 showPushErrorModal(panel, baseName, '未绑定任务，无法推送文件。');
-showPushErrorModal(panel, baseName, '后端返回: 案例编号重复，推送终止。');
+showPushErrorModal(panel, baseName, '后端返回: 用例编号重复，推送终止。');
 ```
 
 ---
@@ -157,7 +157,7 @@ import { showPushResult, PushFailure } from '../utils/message';
 
 const failures: PushFailure[] = [
     { tsId: 'TS-001', reason: '参数校验失败', rowIndex: 3 },
-    { tsId: 'TS-005', reason: '案例编号重复', rowIndex: 7 },
+    { tsId: 'TS-005', reason: '用例编号重复', rowIndex: 7 },
 ];
 
 showPushResult(panel, 'testcases.csv', 8, failures, 10);

@@ -1,5 +1,5 @@
 /**
- * 案例文件删除拦截 · 预检阻断单元测试（旧方案，已挂起）
+ * 用例文件删除拦截 · 预检阻断单元测试（旧方案，已挂起）
  * ----------------------------------------------------------------------------
  * 本文件覆盖的是**旧方案**下 `handleCaseFileWillDelete` 在 will 阶段完成预检并
  * 通过 willDeleteResults 记录「最终意图」的行为。
@@ -18,12 +18,12 @@
 import { describe, it, expect } from 'vitest';
 import { isPlaceholderTsId } from '../utils/fileIdentifier';
 
-describe.skip('案例文件删除拦截 · 预检阻断（旧方案，等待重写为 did 阶段决策的等价用例）', () => {
+describe.skip('用例文件删除拦截 · 预检阻断（旧方案，等待重写为 did 阶段决策的等价用例）', () => {
     // TODO(P2-5): 按新方案补写等价用例，覆盖以下典型链路：
     //   1) will 阶段 backup 成功 → did 阶段 prepareCaseFileDecisionContext 返回 precheckFailed
     //      → 单文件路径走 showPushSummary（P1-1），批量路径 allPrecheckFailed 也走 pushSummary（P0-C1）；
     //   2) hardDelete 分支：无 testcase_id / 空文件 / 全部本地未推送 → finalizeHardDelete 生效；
-    //   3) needConfirm 分支：confirmItems 有 / 无 关联案例，走两种确认弹窗；
+    //   3) needConfirm 分支：confirmItems 有 / 无 关联用例，走两种确认弹窗；
     //   4) 用户取消 → reopenCaseFile + telemetry 事件（含 batch 字段）；
     //   5) finalizeHardDelete unlink ENOENT / 权限失败的兜底行为。
     it('placeholder', () => {
@@ -32,22 +32,22 @@ describe.skip('案例文件删除拦截 · 预检阻断（旧方案，等待重�
 });
 
 // ============================================================================
-// 回归用例：案例文件删除时仅含样例占位行，应判为"无需线上操作"（直接本地删除）
+// 回归用例：用例文件删除时仅含样例占位行，应判为"无需线上操作"（直接本地删除）
 // ----------------------------------------------------------------------------
-// 对应 docs/用户反馈问题-10月.md F1：新建案例文件只带一行示例数据（testcase_id
+// 对应 docs/用户反馈问题-10月.md F1：新建用例文件只带一行示例数据（testcase_id
 // 为占位文案，非真实线上标识），删除却失败。根因是 prepareCaseFileDecisionContext
 // 把样例占位 id 算进 nonEmptyIds，使文件没被判定为 hardDelete，反而走预检，
 // 占位 id 在 TMS 校验失败 → 删除失败。修复后样例占位 id 必须被排除。
 // 下列用例复刻 prepareCaseFileDecisionContext 中"非空且非样例占位"的过滤口径。
 // ============================================================================
-describe('案例文件删除 · 仅含样例占位行应判定为无需线上操作（F1 回归）', () => {
+describe('用例文件删除 · 仅含样例占位行应判定为无需线上操作（F1 回归）', () => {
     function extractRealTsIds(rows: any[][], tsIdx: number): string[] {
         const rowTsIds = rows.map(r => (r[tsIdx] == null ? '' : String(r[tsIdx]).trim()));
         return rowTsIds.filter(Boolean).filter(id => !isPlaceholderTsId(id));
     }
 
-    const SAMPLE_CN_FULL = '案例唯一标识，不可修改';
-    const SAMPLE_CN_SHORT = '案例唯一标识';
+    const SAMPLE_CN_FULL = '用例唯一标识，不可修改';
+    const SAMPLE_CN_SHORT = '用例唯一标识';
     const SAMPLE_EN = 'TESTCASE_ID';
     const REAL_ID = 'a1b2c3d4-0000-1111-2222-333344445555';
 

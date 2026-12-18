@@ -1,10 +1,10 @@
 /**
  * ============================================================================
  *  utils/pointCaseLinker.ts
- *  测试要点 ↔ 测试案例 关联匹配公共方法
+ *  测试要点 ↔ 测试用例 关联匹配公共方法
  * ----------------------------------------------------------------------------
  *  职责：
- *    1. 根据 pointList 与案例文件里的 parent_id / path 建立"点 → 案例"分组
+ *    1. 根据 pointList 与用例文件里的 parent_id / path 建立"点 → 用例"分组
  *    2. 输出主索引 byPoint（供上层直接消费）+ 反向索引 byCase（O(1) 反查）
  *    3. 匹配 type 分档：
  *         type=1  parent_id 命中 且 归一化 path 相等  （最强）
@@ -41,7 +41,7 @@ export interface CaseItem {
     /** 使用 testcase_id 作为 node_id，全局唯一 */
     testcase_id: string;
     caseName: string;
-    /** 案例记录中的 path 字段（功能条目/测试要点路径，如 账户中心/登录模块） */
+    /** 用例记录中的 path 字段（功能条目/测试要点路径，如 账户中心/登录模块） */
     casePath: string;
     /** 【前置条件】/【步骤描述】/【预期结果】拼接文本，每行用 <p></p> 包裹 */
     caseDetail: string;
@@ -50,16 +50,16 @@ export interface CaseItem {
 }
 
 export interface LinkOptions {
-    /** 案例记录中"父点 ID"字段名，默认 parent_id */
+    /** 用例记录中"父点 ID"字段名，默认 parent_id */
     parentIdField?: string;
-    /** 案例记录中"点路径"字段名，默认 path */
+    /** 用例记录中"点路径"字段名，默认 path */
     pathField?: string;
-    /** 案例记录中"testcase_id / node_id"字段名，默认 testcase_id */
+    /** 用例记录中"testcase_id / node_id"字段名，默认 testcase_id */
     caseIdField?: string;
-    /** 案例记录中"案例名"字段名，默认 name */
+    /** 用例记录中"用例名"字段名，默认 name */
     caseNameField?: string;
     /**
-     * 案例记录中"前置条件 / 预期结果"字段名：
+     * 用例记录中"前置条件 / 预期结果"字段名：
      *   preconditionFields / expectedFields 会按顺序尝试取值并拼接
      */
     preconditionFields?: string[];
@@ -230,7 +230,7 @@ function wrapLine(s: string): string {
  *   步骤2:
  *   ...
  *
- * 退化场景：案例无 steps（如中文 CSV 模板）时，【预期结果】沿用 expFields 取值。
+ * 退化场景：用例无 steps（如中文 CSV 模板）时，【预期结果】沿用 expFields 取值。
  *   - 中文 CSV 的「预期结果」列已是转换好的成品文本（含【UI检查】等标签），
  *     直接原样按行输出（每行 <p> 包裹），不再按 ui_expected/api_expected/db_expected 拆分。
  */
@@ -300,7 +300,7 @@ function buildCaseDetail(
  *
  * 性能：O(P + C × k)，P=pointList 大小，C=文件记录数，k=每记录 parent_id 数量（一般 1）
  *
- * @param filePath   案例文件绝对路径（.yaml / .json / .csv）
+ * @param filePath   用例文件绝对路径（.yaml / .json / .csv）
  * @param pointList  从测试要点 md 提取出来的点列表（可来自多个 md 的合并）
  * @param options    见 LinkOptions
  */
@@ -374,9 +374,9 @@ export async function linkPointsToCases(
 // ============================================================================
 
 /**
- * 批量匹配多个案例文件。索引只构建一次；文件解析按 concurrency 并发。
+ * 批量匹配多个用例文件。索引只构建一次；文件解析按 concurrency 并发。
  *
- * @param filePaths     案例文件路径数组
+ * @param filePaths     用例文件路径数组
  * @param pointList     合并后的点列表
  * @param options       可指定 concurrency（默认 4）
  * @returns             { filePath: LinkResult } 映射
@@ -671,7 +671,7 @@ function matchCore(
             testcase_id: testcaseId,
             caseName: String(rec[opts.caseNameField] ?? '').trim(),
             // casePath 落库同样走 normalizePointPath，保证与匹配（nPath）及 md 侧 pointPath
-            // 同构：案例 path 仅将反斜杠 \ 归一化为「/ 分隔、无首尾斜杠」（全角 ／、间隔点 · 原样保留），
+            // 同构：用例 path 仅将反斜杠 \ 归一化为「/ 分隔、无首尾斜杠」（全角 ／、间隔点 · 原样保留），
             // 既让 type=1/type=2 命中，也避免展示层出现「\ 对 /」的不一致。
             casePath: nPath,
             caseDetail: buildCaseDetail(rec, opts.preconditionFields, opts.expectedFields),

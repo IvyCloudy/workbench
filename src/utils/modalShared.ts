@@ -27,7 +27,7 @@ import type { MsgType, PushFailure } from './message';
 export const MODAL_COLOR_WARNING = '#f0a020';
 export const MODAL_HEADER_BG_WARNING = 'linear-gradient(180deg,#fef3e0,#fff8ec)';
 
-/** HTML 转义，避免案例名称等字段破坏结构 / 注入脚本 */
+/** HTML 转义，避免用例名称等字段破坏结构 / 注入脚本 */
 export function escapeHtml_(s: unknown): string {
     return String(s ?? '')
         .replace(/&/g, '&amp;')

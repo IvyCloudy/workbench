@@ -19,15 +19,15 @@ import { registerWorkspaceListeners } from '../handlers/workspaceListeners';
 import { suppressDeleteForPath, isDeleteSuppressed } from '../utils/caseDeleteGuard';
 
 const WS_ROOT = '/mock/workspace';
-// 合法案例路径：测试任务/<任务>/测试案例/<file>，配合下方 asRelativePath 模拟可命中 isCaseFile
-const CASE_PATH = `${WS_ROOT}/测试任务/任务1/测试案例/a.yaml`;
+// 合法用例路径：测试任务/<任务>/测试用例/<file>，配合下方 asRelativePath 模拟可命中 isCaseFile
+const CASE_PATH = `${WS_ROOT}/测试任务/任务1/测试用例/a.yaml`;
 
 let willHandler: ((e: any) => void) | null = null;
 let didHandler: ((e: any) => void) | null = null;
 let activeGuard: { release: () => void } | null = null;
 
 beforeEach(() => {
-    // asRelativePath 模拟"相对工作区根"，使 isCaseFile 能认出合格案例路径
+    // asRelativePath 模拟"相对工作区根"，使 isCaseFile 能认出合格用例路径
     (vscode.workspace as any).asRelativePath = (p: string) =>
         p.startsWith(WS_ROOT) ? p.slice(WS_ROOT.length + 1) : p;
     // 关闭遥测，避免控制组备份失败分支里 sendTelemetryErrorEvent 因 vscode.env 缺失而抛未处理异常

@@ -1,8 +1,8 @@
 /**
  * F5 内容门控回归测试
  * ----------------------------------------------------------------------------
- * 关键回归点：文件「先前是案例（含 testcase_id）」，用户用 TextEditor 删除 testcase_id
- * 字段并保存后，案例编辑器在「重新解析磁盘」时应判定为不再含 testcase_id，从而停止把
+ * 关键回归点：文件「先前是用例（含 testcase_id）」，用户用 TextEditor 删除 testcase_id
+ * 字段并保存后，用例编辑器在「重新解析磁盘」时应判定为不再含 testcase_id，从而停止把
  * 该字段自动补全/落盘。这里用真实 parser 解析「删除后的文件」，验证 containsTestCaseId
  * 返回 false（之前曾因只拦截 externalChange、漏掉 visible/reload 路径导致字段被加回）。
  */
@@ -21,7 +21,7 @@ function tmpFile(ext: string, content: string) {
     return f;
 }
 
-describe('F5 内容门控 · 删除 testcase_id 后解析应判为非案例', () => {
+describe('F5 内容门控 · 删除 testcase_id 后解析应判为非用例', () => {
     it('JSON 数组删除 testcase_id 键 → false', async () => {
         const f = tmpFile('.json', JSON.stringify([{ name: '用例1', steps: 's1' }], null, 2));
         const parsed = await new JsonFileParser().parse(f);
@@ -51,7 +51,7 @@ describe('F5 内容门控 · 删除 testcase_id 后解析应判为非案例', ()
     });
 });
 
-describe('F5 内容门控 · 含 testcase_id 应判为案例（不误伤）', () => {
+describe('F5 内容门控 · 含 testcase_id 应判为用例（不误伤）', () => {
     it('JSON 数组含 testcase_id → true', async () => {
         const f = tmpFile('.json', JSON.stringify([{ testcase_id: 't1', name: '用例1' }], null, 2));
         const parsed = await new JsonFileParser().parse(f);
@@ -67,15 +67,15 @@ describe('F5 内容门控 · 含 testcase_id 应判为案例（不误伤）', ()
     });
 });
 
-describe('F5 内容门控 · 空/全空白 JSON 不应误判为案例', () => {
+describe('F5 内容门控 · 空/全空白 JSON 不应误判为用例', () => {
     it('空 JSON 文件解析为空白表且不含 testcase_id → 打开门控应重定向到文本编辑器', async () => {
         const f = tmpFile('.json', '');
         const parsed = await new JsonFileParser().parse(f);
         fs.unlinkSync(f);
         expect(parsed.tableData.headers).toEqual([]);
         expect(parsed.tableData.rows).toEqual([]);
-        // 关键：空文件不含 testcase_id，解析器返回空表 → containsTestCaseId 返回 false → 非案例文件，
-        // 进案例编辑器但功能受限（而非被"解析失败保守按案例处理"误判为完整案例打开）。
+        // 关键：空文件不含 testcase_id，解析器返回空表 → containsTestCaseId 返回 false → 非用例文件，
+        // 进用例编辑器但功能受限（而非被"解析失败保守按用例处理"误判为完整用例打开）。
         expect(containsTestCaseId(parsed.tableData.headers, parsed.sourceData, 'json')).toBe(false);
     });
 
@@ -89,7 +89,7 @@ describe('F5 内容门控 · 空/全空白 JSON 不应误判为案例', () => {
     });
 });
 
-describe('F5 内容门控 · 空/全空白 YAML 不误判为案例', () => {
+describe('F5 内容门控 · 空/全空白 YAML 不误判为用例', () => {
     it('空 YAML 文件解析为空白表且不含 testcase_id', async () => {
         const f = tmpFile('.yaml', '');
         const parsed = await new YamlFileParser().parse(f);
@@ -109,7 +109,7 @@ describe('F5 内容门控 · 空/全空白 YAML 不误判为案例', () => {
     });
 });
 
-describe('F5 内容门控 · 空/全空白 CSV 不误判为案例', () => {
+describe('F5 内容门控 · 空/全空白 CSV 不误判为用例', () => {
     it('空 CSV 文件解析为空白表且不含 testcase_id', async () => {
         const f = tmpFile('.csv', '');
         const parsed = await new CsvFileParser().parse(f);
@@ -131,12 +131,12 @@ describe('F5 内容门控 · 空/全空白 CSV 不误判为案例', () => {
 
 describe('打开门控决策 · 默认无 testcase_id 重定向文本编辑器（F5 默认行为）', () => {
     // 与 BaseEditorProvider.checkTestCaseIdField 同款决策：仅依据 "内容是否含 testcase_id" 判断，
-    // 不再对「非空缺主键列」的文件放行（该能力改由用户显式「用案例编辑器打开」命令触发，见下方标记消费）。
+    // 不再对「非空缺主键列」的文件放行（该能力改由用户显式「用用例编辑器打开」命令触发，见下方标记消费）。
     function gateDecision(headers: string[] | undefined, sourceData: any, type: any) {
         return containsTestCaseId(headers, sourceData, type);
     }
 
-    it('非空且无 testcase_id → 默认重定向到文本编辑器（不经案例编辑器）', async () => {
+    it('非空且无 testcase_id → 默认重定向到文本编辑器（不经用例编辑器）', async () => {
         const f = tmpFile('.csv', 'name,steps\n用例1,s1\n');
         const parsed = await new CsvFileParser().parse(f);
         fs.unlinkSync(f);
@@ -155,7 +155,7 @@ describe('打开门控决策 · 默认无 testcase_id 重定向文本编辑器�
         expect(gateDecision([], null, 'json')).toBe(false);
     });
 
-    it('含 testcase_id → 放行（用案例编辑器打开）', () => {
+    it('含 testcase_id → 放行（用用例编辑器打开）', () => {
         expect(gateDecision(['testcase_id', 'name'], null, 'csv')).toBe(true);
     });
 });

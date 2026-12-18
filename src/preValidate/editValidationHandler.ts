@@ -94,7 +94,7 @@ const _seqMap: Map<string, number> = new Map();
 // （panelMap.set → await triggerEditValidationOnWebviewOpen → parse/validate → 弹窗），
 // 而 executeCommand('vscode.openWith') 兑现时该异步链通常还没跑完——旧的
 // "打开前置 true、executeCommand 返回后 finally 置 false"会在校验执行前就把标志复位，
-// 弹窗照弹（现象：结果页点击跳转先弹案例合法性校验、关掉后才看见删除/推送结果）。
+// 弹窗照弹（现象：结果页点击跳转先弹用例合法性校验、关掉后才看见删除/推送结果）。
 // 正确时机：打开前 add，等 BaseEditorProvider.waitReady 兑现后再 remove——
 // waitReady 由 webview ready 消息触发，必晚于 resolveWebviewView 内的校验，此时清除不会漏抑制。
 // 按路径抑制还可同时覆盖同一次打开的两个触发点（onDidOpenTextDocument 与 webview-open），
@@ -162,9 +162,9 @@ async function _doValidate(filePath: string, promptOnMissing: boolean = false): 
         sourceRows = [];
     }
 
-    // 非案例文件（不含 testcase_id）：不做案例合法性校验——
-    // 台账 / 配置导出等非案例结构化文件不应被案例专属校验规则（缺列 / 枚举 / 待补充 / 名称空等）
-    // 误飘红黄，故整体跳过校验，并清空可能残留的校验结果，保证非案例文件无高亮、无校验弹窗。
+    // 非用例文件（不含 testcase_id）：不做用例合法性校验——
+    // 台账 / 配置导出等非用例结构化文件不应被用例专属校验规则（缺列 / 枚举 / 待补充 / 名称空等）
+    // 误飘红黄，故整体跳过校验，并清空可能残留的校验结果，保证非用例文件无高亮、无校验弹窗。
     // 动态：用户插入 testcase_id 列并保存后，本判定变 true，合法性校验自动恢复。
     const isCaseFile = containsTestCaseId(parsedHeaders, parsedSourceData, fileType);
     if (!isCaseFile) {
@@ -203,7 +203,7 @@ async function _doValidate(filePath: string, promptOnMissing: boolean = false): 
     // 异步竞态保护：慢 parse 已被后续 fast parse 覆盖，不再写盘
     if (_seqMap.get(filePath) !== seq) return { aborted: true, hasFailures: false, counts: {} };
 
-    // 案例路径合法性校验与其它行级字段共用同一份 rows / kind 排序 / 失败盘 / 高亮闭环。
+    // 用例路径合法性校验与其它行级字段共用同一份 rows / kind 排序 / 失败盘 / 高亮闭环。
     // 打开 / 工具栏「格式校验」全量查线上最新状态；单元格编辑保存 / 文本编辑防抖走增量
     // （按需查询）：只有 path 值新增或改动过才请求接口，改其它列复用已有结论 ——
     // 既避免逐单元格编辑频繁打接口，也保证覆盖式写盘不会清掉已有的 path 红格。
@@ -213,7 +213,7 @@ async function _doValidate(filePath: string, promptOnMissing: boolean = false): 
             filePath, sourceRows, i => i + 1, undefined, { incremental: !promptOnMissing },
         );
     } catch (e: any) {
-        console.warn('[EditValidation] 案例路径校验异常:', e?.message || e);
+        console.warn('[EditValidation] 用例路径校验异常:', e?.message || e);
     }
 
     // 异步竞态保护：等接口期间可能已有更新的校验完成，过期结果不再写盘

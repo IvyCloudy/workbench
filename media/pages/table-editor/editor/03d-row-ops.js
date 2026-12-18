@@ -137,7 +137,7 @@ var _SYNCABLE_TSID_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 
 /**
  * 是否为"仅本地删除"的 testcase_id：空值、占位值或任何不符合合法格式的 ID。
- * 这类行线上不可能存在对应案例，不需要走线上同步删除接口。
+ * 这类行线上不可能存在对应用例，不需要走线上同步删除接口。
  */
 function _isLocalOnlyDeleteTsId(value) {
     var s = (value == null) ? '' : String(value).trim();
@@ -193,7 +193,7 @@ function _collectPendingDelete(rowsToDelete) {
     var tsIds = [];
     rowsToDelete.forEach(function (row) {
         var tsId = row[tsIdIdx] != null ? String(row[tsIdIdx]) : '';
-        // 仅合法 testcase_id 可能对应线上案例；空值 / 占位 / 非法格式行只做本地删除。
+        // 仅合法 testcase_id 可能对应线上用例；空值 / 占位 / 非法格式行只做本地删除。
         if (!tsId || _isLocalOnlyDeleteTsId(tsId)) return;
         S._pendingDeleteTsIds.add(tsId);
         tsIds.push(tsId);
@@ -222,7 +222,7 @@ function _collectPendingDelete(rowsToDelete) {
  *     → **阻断删除**：扩展端已用插件封装的模态框告知用户，此处不再回调 onProceed，
  *       并清理本次标记的 pending（置灰+划线）态，避免行永远停在"删除中"状态。
  *
- * @param tsIds      待删除案例的 testcase_id 列表
+ * @param tsIds      待删除用例的 testcase_id 列表
  * @param onProceed  预检通过 / 无通道降级后继续执行的删除动作
  */
 var CONFIRM_TIMEOUT_MS = 90000;
@@ -258,21 +258,21 @@ function requestDeleteConfirm(tsIds, onProceed) {
             return;
         }
         if (result && result.skipConfirm) {
-            // 确认接口仅返回 type=3（案例从未推送过 TMS）：无需展示案例确认界面，
+            // 确认接口仅返回 type=3（用例从未推送过 TMS）：无需展示用例确认界面，
             // 直接执行删除，删除结果界面照常展示。
-            console.log('[requestDeleteConfirm] 仅 type=3，跳过案例确认界面，直接删除');
+            console.log('[requestDeleteConfirm] 仅 type=3，跳过用例确认界面，直接删除');
             onProceed();
             return;
         }
         // onlineDeleteCount：后端计算的「实际会同步删除到 TMS 的行数」（type=1 + type=2 合计，不含 type=3），
         // 用于首段红色大数字。不使用 ids.length，因为本次勾选行数可能包含本地新增（无 testCaseNo）
         // 或线上已不存在（type=3）的行，与「真实线上删除数」口径不一致。
-        // 表格确认弹窗与简单确认弹窗共用同一口径，确保文案「同步删除 TMS 平台上的 x 条案例」与实际一致。
+        // 表格确认弹窗与简单确认弹窗共用同一口径，确保文案「同步删除 TMS 平台上的 x 条用例」与实际一致。
         var _onlineDelCnt = (typeof result.onlineDeleteCount === 'number' && result.onlineDeleteCount >= 0)
             ? result.onlineDeleteCount
             : (Array.isArray(ids) ? ids.length : 0); // 兜底：老后端未返回该字段时退回旧口径
         if (result && result.ok && Array.isArray(result.items) && result.items.length > 0) {
-            // 存在「需要确认」的案例 → 渲染带关联表格的确认弹窗
+            // 存在「需要确认」的用例 → 渲染带关联表格的确认弹窗
             _showDeleteConfirmDialog(result.items, onProceed, ids, _onlineDelCnt);
         } else {
             // 无需额外确认 / 预检无结论降级 → 走简单确认（同样使用 onlineDeleteCount 口径）
@@ -310,8 +310,8 @@ function requestDeleteConfirm(tsIds, onProceed) {
  * 预检等待超时（CONFIRM_TIMEOUT_MS）后的降级提示弹窗。
  *
  * 场景：前端发出 confirmDeleteRows 后，在限定时间内未收到扩展端回包的
- *       confirmDeleteRowsResult（通常为待删除案例较多或网络较慢）。
- * 文案：告知用户未拿到删除案例确认结果，并建议减少请求数据或稍后重试。
+ *       confirmDeleteRowsResult（通常为待删除用例较多或网络较慢）。
+ * 文案：告知用户未拿到删除用例确认结果，并建议减少请求数据或稍后重试。
  * 按钮：
  *   · 重试（okText）→ 重新发起预检 requestDeleteConfirm(ids, onProceed)
  *   · 取消（cancelText）→ 放弃本次删除，回滚 pending 删除态
@@ -326,9 +326,9 @@ function _showPrecheckTimeoutFallback(ids, onProceed) {
         return;
     }
     var _html = '<div class="xs-dc-lead">'
-        + '未能在限定时间内获取到删除案例的确认结果，本次删除已暂停。<br>'
-        + '可能原因：待删除案例数量较多，或当前网络较慢。<br>'
-        + '建议<b>减少本次删除的案例数量</b>后重试，或稍后重试。</div>';
+        + '未能在限定时间内获取到删除用例的确认结果，本次删除已暂停。<br>'
+        + '可能原因：待删除用例数量较多，或当前网络较慢。<br>'
+        + '建议<b>减少本次删除的用例数量</b>后重试，或稍后重试。</div>';
     xsConfirm({
         title: '获取删除确认结果超时',
         html: _html,
@@ -362,19 +362,19 @@ function _showPlainDeleteConfirm(onProceed, tsIds, unbound, onlineDeleteCount) {
             : (Array.isArray(tsIds) ? tsIds.length : 0);
         var _html;
         if (unbound) {
-            _html = '<div class="xs-dc-lead">当前案例文件未绑定测试任务，删除案例仅影响本地，'
-                + '不会同步删除 TMS 平台上的案例。是否继续删除？</div>';
+            _html = '<div class="xs-dc-lead">当前用例文件未绑定测试任务，删除用例仅影响本地，'
+                + '不会同步删除 TMS 平台上的用例。是否继续删除？</div>';
         } else {
-            _html = '<div class="xs-dc-lead">谨慎操作：删除案例会同步删除 TMS 平台上的 '
-                + '<span class="xs-dc-count">' + _count + '</span> 条案例，此操作不可恢复。是否确定删除？</div>';
+            _html = '<div class="xs-dc-lead">谨慎操作：删除用例会同步删除 TMS 平台上的 '
+                + '<span class="xs-dc-count">' + _count + '</span> 条用例，此操作不可恢复。是否确定删除？</div>';
         }
         xsConfirm({
-            title: '删除案例确认',
+            title: '删除用例确认',
             html: _html,
             type: 'warning',
             okText: unbound ? '继续删除' : '确定删除',
             // 显式传宽度 420px，避继承表格明细弹窗的 88vw 默认宽度
-            // （不传时弹窗会撑满屏幕，与"案例文件删除"的简单确认弹窗不一致）
+            // （不传时弹窗会撑满屏幕，与"用例文件删除"的简单确认弹窗不一致）
             width: '420px',
         }, onProceed, function () {
             _rollbackPendingDelete(tsIds);
@@ -385,15 +385,15 @@ function _showPlainDeleteConfirm(onProceed, tsIds, unbound, onlineDeleteCount) {
 }
 
 /**
- * 渲染「需确认删除案例」的关联表格确认弹窗。
+ * 渲染「需确认删除用例」的关联表格确认弹窗。
  *
  * 布局（按需求）：
- *   第 1 段：原有提示（谨慎操作 + 同步删除 TMS 平台案例）+ 新要求
+ *   第 1 段：原有提示（谨慎操作 + 同步删除 TMS 平台用例）+ 新要求
  *           （同步删除执行和缺陷关联关系 + 如需继续操作请忽略本提示说明）
  *   第 2 段：表格（编号 / 名称 / 来源 / 执行 / 缺陷），true→Y，false→N
  *   第 3 段：删除不可恢复，是否确认删除（「不可恢复」统一放在结尾段，首段不重复）
  *
- * @param items   需二次确认的案例明细
+ * @param items   需二次确认的用例明细
  * @param onProceed 用户点「确定删除」后执行
  * @param tsIds   本次涉及的 testcase_id；用户点「取消」/关闭时据此回滚 pending 态
  * @param onlineDeleteCount 本次实际会调用 TMS 删除接口的行数（type=1 + type=2 合计）；
@@ -418,18 +418,18 @@ function _showDeleteConfirmDialog(items, onProceed, tsIds, onlineDeleteCount) {
             + '</tr>';
     }
     // 首段红字数量：优先使用后端精确统计的 onlineDeleteCount（type=1 + type=2 合计），
-    // 兜底才用 tsIds.length。与「案例文件删除」弹窗的 caseCount 口径完全一致。
+    // 兜底才用 tsIds.length。与「用例文件删除」弹窗的 caseCount 口径完全一致。
     var _count = (typeof onlineDeleteCount === 'number' && onlineDeleteCount >= 0)
         ? onlineDeleteCount
         : (Array.isArray(tsIds) ? tsIds.length : 0);
     // 表格上方独立 hint：说明 Y/N 语义（与文件删除弹窗对齐，Y/N 说明从首段剥离到 hint）
     var _tblHint = items.length > 0
-        ? '以下 <b>' + items.length + '</b> 条案例存在执行/缺陷关联（下表「执行」「缺陷」列，Y=存在，N=不存在）：'
+        ? '以下 <b>' + items.length + '</b> 条用例存在执行/缺陷关联（下表「执行」「缺陷」列，Y=存在，N=不存在）：'
         : '';
     var html = ''
-        // 首段文案与文件删除对齐：聚焦「影响面」——本次删除会同步删除多少条线上案例
-        + '<div class="xs-dc-lead">谨慎操作：删除案例将同步删除 TMS 平台上的 '
-        + '<span class="xs-dc-count">' + _count + '</span> 条案例，以及这些案例的执行记录和缺陷关联。</div>'
+        // 首段文案与文件删除对齐：聚焦「影响面」——本次删除会同步删除多少条线上用例
+        + '<div class="xs-dc-lead">谨慎操作：删除用例将同步删除 TMS 平台上的 '
+        + '<span class="xs-dc-count">' + _count + '</span> 条用例，以及这些用例的执行记录和缺陷关联。</div>'
         + (_tblHint ? '<div class="xs-dc-tbl-hint">' + _tblHint + '</div>' : '')
         + '<div class="xs-dc-table-wrap"><table class="xs-dc-table">'
         +   '<thead><tr><th class="xs-dc-th-idx" title="序号">#</th><th>编号</th><th>名称</th><th>来源</th><th>执行</th><th>缺陷</th></tr></thead>'
@@ -439,7 +439,7 @@ function _showDeleteConfirmDialog(items, onProceed, tsIds, onlineDeleteCount) {
 
     if (typeof xsConfirm === 'function') {
         xsConfirm({
-            title: '删除案例确认',
+            title: '删除用例确认',
             html: html,
             width: '620px',
             type: 'warning',
@@ -556,7 +556,7 @@ function deleteRow(ri) {
     var rowToDelete = S.data.rows[ri];
     var tsId = (tsIdIdx >= 0 && rowToDelete[tsIdIdx] != null) ? String(rowToDelete[tsIdIdx]) : '';
 
-    // 空值 / 占位值 / 非法格式 testcase_id 或非案例文件：线上不存在对应案例，直接物理删除
+    // 空值 / 占位值 / 非法格式 testcase_id 或非用例文件：线上不存在对应用例，直接物理删除
     if (!tsId || !S.isCaseFile || _isLocalOnlyDeleteTsId(tsId)) {
         if (S.isCaseFile && _isLocalOnlyDeleteTsId(tsId)) {
             _reportLocalOnlyDelete([rowToDelete], 'row');
@@ -596,7 +596,7 @@ function deleteRow(ri) {
     }
 
     if (typeof S.vscode !== 'undefined' && S.vscode) {
-        // 谨慎操作：删除会同步删除 TMS 平台上的案例，先弹窗确认
+        // 谨慎操作：删除会同步删除 TMS 平台上的用例，先弹窗确认
         var _doDelete = function () {
             // 仅在用户确认删除、真正发删除请求时才标记「待删除」（置灰+划线），
             // 与 deleteSelectedRows 保持一致；避免取消确认后行仍停在置灰态
@@ -608,7 +608,7 @@ function deleteRow(ri) {
             console.log('[deleteRow] 发送 deleteRows 消息 tsIds=', JSON.stringify([tsId]));
             S.vscode.postMessage({ type: 'deleteRows', data: { tsIds: [tsId], tsIdOrder: _tsIdOrder } });
         };
-        // 删除前先做线上预检：有「执行/缺陷」关联的案例会以表格形式二次确认；
+        // 删除前先做线上预检：有「执行/缺陷」关联的用例会以表格形式二次确认；
         // 预检失败或无需确认时自动降级为简单确认，不阻断删除。
         requestDeleteConfirm([tsId], _doDelete);
     } else {
@@ -641,7 +641,7 @@ function deleteSelectedRows() {
     sorted.forEach(function (i) {
         var row = S.data.rows[i];
         var tsId = (tsIdIdx >= 0 && row[tsIdIdx] != null) ? String(row[tsIdIdx]) : '';
-        // 只有案例文件中的合法 testcase_id 可能对应线上案例；非法 ID 一律本地删除
+        // 只有用例文件中的合法 testcase_id 可能对应线上用例；非法 ID 一律本地删除
         if (tsId && S.isCaseFile && !_isLocalOnlyDeleteTsId(tsId)) pendingRows.push(row);
         else {
             localRows.push(i);
@@ -649,7 +649,7 @@ function deleteSelectedRows() {
         }
     });
 
-    // 谨慎操作：只要本次删除涉及"已推送案例"（删除会同步删除 TMS 平台上的案例），
+    // 谨慎操作：只要本次删除涉及"已推送用例"（删除会同步删除 TMS 平台上的用例），
     // 就先弹窗确认；纯本地未推送行不涉及 TMS，无需确认。
     var _needConfirm = pendingRows.length > 0;
     var _doDeleteSelected = function () {

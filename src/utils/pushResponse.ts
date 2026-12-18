@@ -65,7 +65,7 @@ export function parsePushResponse(
     const successMappings: PushSuccessMapping[] = [];
     const failures: PushResponseFailure[] = [];
 
-    // MBT 案例推送时 sourceId 去掉了 MBT 前缀，但本地失败盘 / 高亮 / testCaseNo 回写
+    // MBT 用例推送时 sourceId 去掉了 MBT 前缀，但本地失败盘 / 高亮 / testCaseNo 回写
     // 全按本地原始 tsId（带 MBT）索引。这里按 bodyIndex 建「去前缀 sourceId → 本地 tsId」
     // 反查表，把接口回显的 sourceId 归一化回本地值，保证下游链路 tsId 始终一致。
     const localTsIdBySourceId = new Map<string, string>();
@@ -80,7 +80,7 @@ export function parsePushResponse(
         if (!item) return;
         const t = String(item.type == null ? '' : item.type);
         let sid = String(item.sourceId == null ? '' : item.sourceId);
-        // MBT 案例：接口回显的是去前缀 sourceId，归一化回本地原始 tsId
+        // MBT 用例：接口回显的是去前缀 sourceId，归一化回本地原始 tsId
         const localTsId = localTsIdBySourceId.get(sid);
         if (localTsId) sid = localTsId;
         // 后端可能对失败行不返回 sourceId，按 bodyIndex 从 pushData 反查 testcase_id 兜底

@@ -6,7 +6,7 @@
  *  包含：
  *    - TableData / DetailTableData       表格与明细表结构
  *    - SheetData / SheetRow / SheetCell  YAML 中间转换用的「伪表格」结构
- *    - QueryParams / QueryOptions        查询测试案例请求参数
+ *    - QueryParams / QueryOptions        查询测试用例请求参数
  *    - AppConfig                         本地持久化配置
  *    - WebviewMessage                    前后端消息包通用结构
  *    - FileNode                          资源树节点

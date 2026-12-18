@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  handlers/bindHandler.ts
- *  资源管理器右键"绑定测试案例 / 绑定测试要点"命令入口
+ *  资源管理器右键"绑定测试用例 / 绑定测试要点"命令入口
  * ============================================================================
  */
 
@@ -21,7 +21,7 @@ import { FileTypeChecker } from '../providers/UnifiedEditorProvider';
 /**
  * 校验源文件是否符合规则并推断绑定方向。
  * @param uri 源文件（用户右键的目标）
- * @param expected 期望的方向；点击"绑定测试案例"对应 point-to-cases，反之则 case-to-points
+ * @param expected 期望的方向；点击"绑定测试用例"对应 point-to-cases，反之则 case-to-points
  */
 function inferDirection(uri: vscode.Uri, expected: BindDirection): BindDirection | null {
     const p = uri.fsPath.replace(/\\/g, '/');
@@ -36,21 +36,21 @@ function inferDirection(uri: vscode.Uri, expected: BindDirection): BindDirection
     if (expected === 'point-to-cases') {
         // 要求 .md / .xmind 且在"测试大纲"目录内
         if (!/\/测试任务\/[^\/]+\/测试大纲\//.test(p)) {
-            showToast(undefined, 'warning', '"绑定测试案例"只能用于 测试大纲 目录下的文件');
+            showToast(undefined, 'warning', '"绑定测试用例"只能用于 测试大纲 目录下的文件');
             return null;
         }
         if (ext !== '.md' && ext !== '.xmind') {
-            showToast(undefined, 'warning', '"绑定测试案例"仅支持 .md 或 .xmind 文件');
+            showToast(undefined, 'warning', '"绑定测试用例"仅支持 .md 或 .xmind 文件');
             return null;
         }
         return 'point-to-cases';
     } else {
-        // case-to-points：要求 .csv/.yaml/.yml/.json 且在严格合规的「测试任务/<任务>/测试案例/」目录
+        // case-to-points：要求 .csv/.yaml/.yml/.json 且在严格合规的「测试任务/<任务>/测试用例/」目录
         // 口径对齐（2026-10-07 修复）：用 FileTypeChecker.isQualifiedFile 替代子串正则，
-        // 与推送、编辑器、新增案例、右键菜单 when 子句（R6 修复）完全同口径，
-        // 避免嵌套错位路径（如 测试任务/测试任务/<任务>/测试案例/x.csv）从命令面板漏入。
+        // 与推送、编辑器、新增用例、右键菜单 when 子句（R6 修复）完全同口径，
+        // 避免嵌套错位路径（如 测试任务/测试任务/<任务>/测试用例/x.csv）从命令面板漏入。
         if (!FileTypeChecker.isQualifiedFile(uri).qualified) {
-            showToast(undefined, 'warning', '"绑定测试要点"只能用于合规的 测试任务/<任务>/测试案例/ 目录下的 .csv/.yaml/.json 文件');
+            showToast(undefined, 'warning', '"绑定测试要点"只能用于合规的 测试任务/<任务>/测试用例/ 目录下的 .csv/.yaml/.json 文件');
             return null;
         }
         if (!['.csv', '.yaml', '.yml', '.json'].includes(ext)) {
@@ -62,7 +62,7 @@ function inferDirection(uri: vscode.Uri, expected: BindDirection): BindDirection
 }
 
 /**
- * 处理"绑定测试案例"命令（源文件为 .md/.xmind）
+ * 处理"绑定测试用例"命令（源文件为 .md/.xmind）
  */
 export async function handleBindCases(
     uri: vscode.Uri,
@@ -85,7 +85,7 @@ export async function handleBindPoints(
     provider: BindDialogProvider,
 ): Promise<void> {
     if (!uri) {
-        showToast(undefined, 'warning', '请在资源管理器中右键测试案例文件（.csv/.yaml/.json）');
+        showToast(undefined, 'warning', '请在资源管理器中右键测试用例文件（.csv/.yaml/.json）');
         return;
     }
     const direction = inferDirection(uri, 'case-to-points');
@@ -119,8 +119,8 @@ async function jumpTo(absPath: string): Promise<void> {
 async function offerBindDialog(uri: vscode.Uri, direction: BindDirection, provider: BindDialogProvider) {
     const pick = await vscode.window.showInformationMessage(
         direction === 'point-to-cases'
-            ? '当前测试要点尚未绑定测试案例，是否立即绑定？'
-            : '当前测试案例尚未绑定测试要点，是否立即绑定？',
+            ? '当前测试要点尚未绑定测试用例，是否立即绑定？'
+            : '当前测试用例尚未绑定测试要点，是否立即绑定？',
         { modal: false },
         '立即绑定',
     );
@@ -145,7 +145,7 @@ function fallbackUriFromActive(): vscode.Uri | undefined {
 }
 
 /**
- * 右键 .md/.xmind → "跳转到已绑定的测试案例"
+ * 右键 .md/.xmind → "跳转到已绑定的测试用例"
  */
 export async function handleJumpToBoundCase(
     uri: vscode.Uri,
@@ -169,7 +169,7 @@ export async function handleJumpToBoundCase(
     }
     if (!fs.existsSync(target)) {
         TelemetryService.sendTelemetryEvent('jumpToBound.notExist', { direction: 'point-to-cases' });
-        vscode.window.showWarningMessage(`绑定的测试案例文件不存在：${target}`);
+        vscode.window.showWarningMessage(`绑定的测试用例文件不存在：${target}`);
         return;
     }
     TelemetryService.sendTelemetryEvent('jumpToBound.hit', { direction: 'point-to-cases' });
@@ -185,12 +185,12 @@ export async function handleJumpToBoundPoint(
 ): Promise<void> {
     if (!uri) uri = fallbackUriFromActive() as vscode.Uri;
     if (!uri) {
-        showToast(undefined, 'warning', '请先打开一个测试案例文件（.csv / .yaml / .json）');
+        showToast(undefined, 'warning', '请先打开一个测试用例文件（.csv / .yaml / .json）');
         return;
     }
     const ext = extOf(uri);
     if (!['.csv', '.yaml', '.yml', '.json'].includes(ext)) {
-        showToast(undefined, 'warning', '当前文件不是测试案例（.csv / .yaml / .json）');
+        showToast(undefined, 'warning', '当前文件不是测试用例（.csv / .yaml / .json）');
         return;
     }
     const target = getPointOfCase(uri.fsPath);

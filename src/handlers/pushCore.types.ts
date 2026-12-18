@@ -80,7 +80,7 @@ export interface PushCoreHooks {
     /**
      * 成功回写 testCaseNo 到原文件失败时的兜底通知。
      * 用户已经看到"推送成功 N 条"，但文件里的 testCaseNo 未写入 —— 需要显式提示，
-     * 否则用户下次再推送同批行会重复创建案例。
+     * 否则用户下次再推送同批行会重复创建用例。
      */
     onWriteBackFailed?: (errorMsg: string) => void;
     /**

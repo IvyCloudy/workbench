@@ -1,7 +1,7 @@
 /**
  * 编辑期校验「打开弹窗」抑制机制测试
  *
- * 背景：结果页（批量删除 / 批量推送）点击跳转文件时，曾出现"先弹案例合法性校验、
+ * 背景：结果页（批量删除 / 批量推送）点击跳转文件时，曾出现"先弹用例合法性校验、
  * 关掉后才看到删除 / 推送结果"的问题。根因是旧的抑制标志为瞬时布尔——在
  * executeCommand('vscode.openWith') 兑现时即被复位，赶不上 CustomEditor 的
  * resolveWebviewView 内异步执行的打开校验（triggerEditValidationOnWebviewOpen），
@@ -59,9 +59,9 @@ let tmpDir: string;
 
 beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'editval-'));
-    // 合规目录口径：测试任务/<任务>/测试案例/<file>
+    // 合规目录口径：测试任务/<任务>/测试用例/<file>
     (vscode.workspace as any).asRelativePath = (p: string) =>
-        `测试任务/任务1/测试案例/${path.basename(p)}`;
+        `测试任务/任务1/测试用例/${path.basename(p)}`;
     gateSpy.mockClear();
     pathSpy.mockClear();
     persistSpy.mockClear();
@@ -73,8 +73,8 @@ afterEach(() => {
 });
 
 /**
- * 写一个"有打开校验问题"的案例文件：
- *   - 含 testcase_id 列 → 过 containsTestCaseId 案例闸门；
+ * 写一个"有打开校验问题"的用例文件：
+ *   - 含 testcase_id 列 → 过 containsTestCaseId 用例闸门；
  *   - 首行 tsId 为占位值 TESTCASE_ID → 命中行级占位校验（error）；
  *   - 仅两列 → 缺大量必填列 → 命中文件级缺列检测。
  * 任一命中都会触发打开通路弹窗。
@@ -135,7 +135,7 @@ describe('编辑期校验 · 打开弹窗抑制（结果页跳转不做合法性
         expect(gateSpy).not.toHaveBeenCalled();
     });
 
-    it('非案例文件（无 testcase_id 列）：本就不弹窗（既有闸门不受抑制改动影响）', async () => {
+    it('非用例文件（无 testcase_id 列）：本就不弹窗（既有闸门不受抑制改动影响）', async () => {
         const fp = path.join(tmpDir, 'plain.csv');
         fs.writeFileSync(fp, 'name,age\nAlice,30\n');
         await requestEditValidation(fp, { immediate: true, promptOnMissing: true });
@@ -146,9 +146,9 @@ describe('编辑期校验 · 打开弹窗抑制（结果页跳转不做合法性
         const fp = writeCaseFileWithIssues('case.csv');
         const pathFailure = {
             tsId: 'TESTCASE_ID',
-            reason: '路径问题：路径为功能条目，无测试要点，请核对路径',
+            reason: '路径不合法：路径中的功能条目下无测试要点，请前往精益平台「TCO测试大纲」页面检查路径配置。',
             field: 'testCasePath',
-            columnName: '案例路径',
+            columnName: '用例路径',
             category: 'casePath',
             severity: 'error',
         };

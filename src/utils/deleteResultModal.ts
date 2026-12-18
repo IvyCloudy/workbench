@@ -30,7 +30,7 @@ import {
  *
  * @param panel       目标 webview（有则走内置 toast，无则独立 modal 兜底）
  * @param msgType     提示类型，默认 'error'
- * @param scenePrefix 场景前缀，如「删除前校验未通过」「案例删除失败」等
+ * @param scenePrefix 场景前缀，如「删除前校验未通过」「用例删除失败」等
  * @param returnCode  接口返回码（如 'SUC0000' / '2005' / ...）
  * @param errorMsg    接口返回的业务错误信息
  */

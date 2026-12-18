@@ -80,7 +80,7 @@ function _normalizeXsPromptArgs(titleOrOpts, legacyDefaultValue, legacyOnOk) {
         return {
             title: titleOrOpts.title || '确认',
             message: titleOrOpts.message || '',
-            // html：可选的富文本内容（如"需确认案例"表格）。存在时优先于 message 渲染，
+            // html：可选的富文本内容（如"需确认用例"表格）。存在时优先于 message 渲染，
             // 由调用方自行保证内容已转义（见 escapeHtml），避免 innerHTML 注入风险。
             html: titleOrOpts.html || '',
             // width：弹窗宽度（如 '620px'），用于承载表格等宽内容；缺省沿用 HTML 里的 380px

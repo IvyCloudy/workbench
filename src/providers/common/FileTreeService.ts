@@ -3,9 +3,9 @@
  *  providers/common/FileTreeService.ts
  *  合规目录结构识别服务
  * ----------------------------------------------------------------------------
- *  职责：从工作区根目录出发，返回符合业务约定的测试案例文件树：
- *    .../测试任务/<task>/测试案例/[...]/<file>.<csv|yaml|yml|json>
- *  支持 测试案例/ 目录下的多级子目录递归扫描。
+ *  职责：从工作区根目录出发，返回符合业务约定的测试用例文件树：
+ *    .../测试任务/<task>/测试用例/[...]/<file>.<csv|yaml|yml|json>
+ *  支持 测试用例/ 目录下的多级子目录递归扫描。
  *  主调用方：TableBrowserProvider 进行「表格浏览」渲染。
  *  说明：仅负责文件结构产出，不解析文件内容。
  * ============================================================================
@@ -14,7 +14,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { FileNode } from '../../types';
 
-/** 支持的测试案例文件后缀 */
+/** 支持的测试用例文件后缀 */
 const CASE_FILE_PATTERN = /\.(csv|ya?ml|json)$/i;
 
 // ============================================
@@ -52,7 +52,7 @@ export class FileTreeService {
                             const thirdLevelEntries = fs.readdirSync(subTaskPath, { withFileTypes: true });
 
                             for (const thirdEntry of thirdLevelEntries) {
-                                if (!thirdEntry.isDirectory() || thirdEntry.name !== '测试案例') {
+                                if (!thirdEntry.isDirectory() || thirdEntry.name !== '测试用例') {
                                     continue;
                                 }
 
@@ -102,7 +102,7 @@ export class FileTreeService {
     }
 
     /**
-     * 递归获取目录下所有测试案例文件（支持 csv/yaml/yml/json）
+     * 递归获取目录下所有测试用例文件（支持 csv/yaml/yml/json）
      */
     private getCaseFilesRecursive(dirPath: string): FileNode[] {
         const result: FileNode[] = [];

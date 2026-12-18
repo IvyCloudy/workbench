@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  utils/pointCaseBindingStore.ts
- *  测试要点(md/xmind) ↔ 测试案例(csv/yaml/json) 双向绑定持久化
+ *  测试要点(md/xmind) ↔ 测试用例(csv/yaml/json) 双向绑定持久化
  * ----------------------------------------------------------------------------
  *  职责：
  *    1. 维护 <workspace-root>/.plugin/.tms/point-case-bindings.json 文件。
@@ -28,7 +28,7 @@ import * as path from 'path';
 export interface PointCaseBinding {
     /** 测试要点文件（相对工作区根的 POSIX 路径），例：测试任务/xxx/测试大纲/登录.md */
     point: string;
-    /** 关联的测试案例文件列表（相对路径） */
+    /** 关联的测试用例文件列表（相对路径） */
     cases: string[];
     /** 最近更新时间戳 */
     updatedAt?: number;
@@ -242,7 +242,7 @@ export function clearCache(root?: string): void {
 // ============================================
 
 /**
- * 获取某个测试要点(md/xmind)已绑定的测试案例列表（返回绝对路径）
+ * 获取某个测试要点(md/xmind)已绑定的测试用例列表（返回绝对路径）
  */
 export function getBoundCasesOfPoint(pointAbsPath: string): string[] {
     const root = findWorkspaceRootFor(pointAbsPath);
@@ -256,7 +256,7 @@ export function getBoundCasesOfPoint(pointAbsPath: string): string[] {
 }
 
 /**
- * 获取某个测试案例(csv/yaml/json)已绑定的测试要点列表（返回绝对路径）
+ * 获取某个测试用例(csv/yaml/json)已绑定的测试要点列表（返回绝对路径）
  */
 export function getBoundPointsOfCase(caseAbsPath: string): string[] {
     const root = findWorkspaceRootFor(caseAbsPath);
@@ -274,7 +274,7 @@ export function getBoundPointsOfCase(caseAbsPath: string): string[] {
 }
 
 /**
- * 判断某个绝对路径的文件是否已参与任何绑定（作为要点或案例任一角色）。
+ * 判断某个绝对路径的文件是否已参与任何绑定（作为要点或用例任一角色）。
  */
 export function isPathBound(absPath: string): boolean {
     const root = findWorkspaceRootFor(absPath);
@@ -290,8 +290,8 @@ export function isPathBound(absPath: string): boolean {
 }
 
 /**
- * 覆盖式设置：将某个测试要点的关联案例列表设为 caseAbsPaths（覆盖旧绑定）。
- * 传空数组等价于解绑该要点的所有案例。
+ * 覆盖式设置：将某个测试要点的关联用例列表设为 caseAbsPaths（覆盖旧绑定）。
+ * 传空数组等价于解绑该要点的所有用例。
  *
  * **1:1 语义**：
  *   - 允许传入的 caseAbsPaths 长度为 0 或 1；超过 1 抛错。
@@ -304,10 +304,10 @@ export async function setPointCases(pointAbsPath: string, caseAbsPaths: string[]
     if (!rel) throw new Error('无法解析测试要点的相对路径');
 
     if (caseAbsPaths.length > 1) {
-        throw new Error('测试要点与测试案例为 1:1 关系，最多只能绑定 1 个测试案例');
+        throw new Error('测试要点与测试用例为 1:1 关系，最多只能绑定 1 个测试用例');
     }
 
-    // 过滤：只保留位于同一工作区的案例路径
+    // 过滤：只保留位于同一工作区的用例路径
     const caseRels: string[] = [];
     for (const c of caseAbsPaths) {
         const cRoot = findWorkspaceRootFor(c);
@@ -322,7 +322,7 @@ export async function setPointCases(pointAbsPath: string, caseAbsPaths: string[]
     for (const cr of caseRels) {
         const occupier = data.bindings.find(b => b.point !== rel && b.cases.includes(cr));
         if (occupier) {
-            throw new Error(`该测试案例已被其他测试要点绑定：${occupier.point}`);
+            throw new Error(`该测试用例已被其他测试要点绑定：${occupier.point}`);
         }
     }
 
@@ -344,7 +344,7 @@ export async function setPointCases(pointAbsPath: string, caseAbsPaths: string[]
 }
 
 /**
- * 覆盖式设置：将某个测试案例的关联要点列表设为 pointAbsPaths（覆盖旧绑定）。
+ * 覆盖式设置：将某个测试用例的关联要点列表设为 pointAbsPaths（覆盖旧绑定）。
  * 内部会更新多个 point 记录：
  *   - 对每一个原本包含此 case 但不在新列表中的 point，从其 cases 中移除；
  *   - 对新列表中每一个 point，若不含此 case 则加入。
@@ -357,10 +357,10 @@ export async function setCasePoints(caseAbsPath: string, pointAbsPaths: string[]
     const root = findWorkspaceRootFor(caseAbsPath);
     if (!root) throw new Error('文件不在任何已打开的工作区内');
     const caseRel = toRelPath(caseAbsPath, root);
-    if (!caseRel) throw new Error('无法解析测试案例的相对路径');
+    if (!caseRel) throw new Error('无法解析测试用例的相对路径');
 
     if (pointAbsPaths.length > 1) {
-        throw new Error('测试案例与测试要点为 1:1 关系，最多只能绑定 1 个测试要点');
+        throw new Error('测试用例与测试要点为 1:1 关系，最多只能绑定 1 个测试要点');
     }
 
     const newPointRels: string[] = [];
@@ -377,7 +377,7 @@ export async function setCasePoints(caseAbsPath: string, pointAbsPaths: string[]
     for (const pr of newPointRels) {
         const existing = data.bindings.find(b => b.point === pr);
         if (existing && existing.cases.length > 0 && !existing.cases.includes(caseRel)) {
-            throw new Error(`该测试要点已绑定其他测试案例：${existing.cases[0]}`);
+            throw new Error(`该测试要点已绑定其他测试用例：${existing.cases[0]}`);
         }
     }
 
@@ -406,7 +406,7 @@ export async function setCasePoints(caseAbsPath: string, pointAbsPaths: string[]
 }
 
 /**
- * 【1:1 语义】获取某个测试要点绑定的唯一测试案例（绝对路径），未绑定返回 null。
+ * 【1:1 语义】获取某个测试要点绑定的唯一测试用例（绝对路径），未绑定返回 null。
  */
 export function getCaseOfPoint(pointAbsPath: string): string | null {
     const list = getBoundCasesOfPoint(pointAbsPath);
@@ -414,7 +414,7 @@ export function getCaseOfPoint(pointAbsPath: string): string | null {
 }
 
 /**
- * 【1:1 语义】获取某个测试案例绑定的唯一测试要点（绝对路径），未绑定返回 null。
+ * 【1:1 语义】获取某个测试用例绑定的唯一测试要点（绝对路径），未绑定返回 null。
  */
 export function getPointOfCase(caseAbsPath: string): string | null {
     const list = getBoundPointsOfCase(caseAbsPath);
@@ -455,8 +455,8 @@ export function buildPointOccupancyMap(root: string): Map<string, string> {
 /**
  * 【装饰器高性能路径】构建"某工作区所有已绑定文件"的绝对路径 → 元信息映射，
  * 供 provideFileDecoration O(1) 查询。value 中区分角色：
- *   role='point'  → 该文件是要点，boundToRel 是其绑定的案例相对路径
- *   role='case'   → 该文件是案例，boundToRel 是其绑定的要点相对路径
+ *   role='point'  → 该文件是要点，boundToRel 是其绑定的用例相对路径
+ *   role='case'   → 该文件是用例，boundToRel 是其绑定的要点相对路径
  */
 export interface BoundFileMeta {
     role: 'point' | 'case';

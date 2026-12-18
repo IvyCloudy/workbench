@@ -3,7 +3,7 @@
  * ----------------------------------------------------------------------------
  * 覆盖点：
  *   1) CSV：全列齐全 → ok；缺一 / 缺多 / 全缺 → 对应清单；空 headers；
- *   2) YAML/JSON：全键齐全（跨案例聚合）→ ok；某案例缺某键但整体存在 → 不命中；
+ *   2) YAML/JSON：全键齐全（跨用例聚合）→ ok；某用例缺某键但整体存在 → 不命中；
  *      全文件都缺 → 命中；steps.*_expected 三选一语义；steps.operation 单键；
  *   3) 空文件（空数组）：全部必备键命中；
  *   4) buildMissingColumnMessage / buildMissingColumnReason 展示文案。
@@ -21,7 +21,7 @@ import {
 } from '../preValidate/missingColumns';
 
 const CSV_FULL_HEADERS = [
-    'testcase_id', '路径', '名称', '案例描述', '前置条件', '步骤描述', '预期结果', '案例类型', '优先级', '执行方式',
+    'testcase_id', '路径', '名称', '用例描述', '前置条件', '步骤描述', '预期结果', '用例类型', '优先级', '执行方式',
 ];
 
 describe('missingColumns · CSV 表头判定', () => {
@@ -40,19 +40,19 @@ describe('missingColumns · CSV 表头判定', () => {
     });
 
     it('缺列（"预期结果"）→ 仅命中一条（description/type 已不作为必备字段，缺失不提醒）', () => {
-        const headers = CSV_FULL_HEADERS.filter(h => h !== '案例描述' && h !== '预期结果');
+        const headers = CSV_FULL_HEADERS.filter(h => h !== '用例描述' && h !== '预期结果');
         const r = detectMissingColumnsForCsv(headers);
         expect(r.ok).toBe(false);
-        // 案例描述/案例类型已从必备字段移除（推送映射层补默认值），只有"预期结果"命中
+        // 用例描述/用例类型已从必备字段移除（推送映射层补默认值），只有"预期结果"命中
         expect(r.missing.map(m => m.label)).toEqual(['预期结果']);
     });
 
-    it('缺"案例描述"/"案例类型"列 → 不命中（推送映射层补默认值，缺失不提醒）', () => {
-        const headers = CSV_FULL_HEADERS.filter(h => h !== '案例描述' && h !== '案例类型');
+    it('缺"用例描述"/"用例类型"列 → 不命中（推送映射层补默认值，缺失不提醒）', () => {
+        const headers = CSV_FULL_HEADERS.filter(h => h !== '用例描述' && h !== '用例类型');
         const r = detectMissingColumnsForCsv(headers);
         expect(r.ok).toBe(true);
-        expect(r.missing.map(m => m.label)).not.toContain('案例描述');
-        expect(r.missing.map(m => m.label)).not.toContain('案例类型');
+        expect(r.missing.map(m => m.label)).not.toContain('用例描述');
+        expect(r.missing.map(m => m.label)).not.toContain('用例类型');
     });
 
     it('空 headers（null / [] / undefined）→ 命中全部必备列', () => {
@@ -83,8 +83,8 @@ describe('missingColumns · CSV 表头判定', () => {
         expect(r.missing).toEqual([]);
     });
 
-    it('中文变体表头（案例名称/案例路径/...）→ 由缺列校验拦下（推送 mapper 读不到这些键）', () => {
-        const headers = ['案例名称', '案例路径', '用例描述', '前置', '用例类型', '执行类型', '优先级', '操作步骤', 'api_expected'];
+    it('中文变体表头（用例名称/用例路径/...）→ 由缺列校验拦下（推送 mapper 读不到这些键）', () => {
+        const headers = ['用例名称', '用例路径', '用例描述', '前置', '用例类型', '执行类型', '优先级', '操作步骤', 'api_expected'];
         const r = detectMissingColumnsForCsv(headers);
         expect(r.ok).toBe(false);
         expect(r.missing.map(m => m.label)).toEqual(expect.arrayContaining(['名称', '路径']));
@@ -106,7 +106,7 @@ describe('missingColumns · CSV 表头判定', () => {
 });
 
 /**
- * 构造一条"齐全"的 YAML 案例（含所有顶层字段 + steps.operation + steps.*_expected 至少一个）。
+ * 构造一条"齐全"的 YAML 用例（含所有顶层字段 + steps.operation + steps.*_expected 至少一个）。
  * 便于各用例基于此模板做减法。
  */
 function makeFullYamlCase(overrides?: Record<string, any>) {
@@ -126,12 +126,12 @@ function makeFullYamlCase(overrides?: Record<string, any>) {
 }
 
 describe('missingColumns · YAML/JSON 全文件聚合判定', () => {
-    it('单条案例含全部必备键 → ok=true', () => {
+    it('单条用例含全部必备键 → ok=true', () => {
         const r = detectMissingColumnsForYamlJson([makeFullYamlCase()]);
         expect(r.ok).toBe(true);
     });
 
-    it('单对象（非数组）也应视为一条案例 → 齐全时 ok=true', () => {
+    it('单对象（非数组）也应视为一条用例 → 齐全时 ok=true', () => {
         const r = detectMissingColumnsForYamlJson(makeFullYamlCase());
         expect(r.ok).toBe(true);
     });
@@ -157,11 +157,11 @@ describe('missingColumns · YAML/JSON 全文件聚合判定', () => {
         delete (c as any).type;
         const r = detectMissingColumnsForYamlJson([c]);
         expect(r.ok).toBe(true);
-        expect(r.missing.map(m => m.label)).not.toContain('案例描述');
-        expect(r.missing.map(m => m.label)).not.toContain('案例类型');
+        expect(r.missing.map(m => m.label)).not.toContain('用例描述');
+        expect(r.missing.map(m => m.label)).not.toContain('用例类型');
     });
 
-    it('中间态：只有一条案例含 path，其它都不含 → 视为存在，不命中（避免误伤中间态）', () => {
+    it('中间态：只有一条用例含 path，其它都不含 → 视为存在，不命中（避免误伤中间态）', () => {
         const c1 = makeFullYamlCase();
         const c2 = makeFullYamlCase();
         delete (c2 as any).path;
@@ -249,11 +249,11 @@ describe('missingColumns · 展示文案', () => {
     it('buildMissingColumnMessage 拼接中文列名', () => {
         const missing = [
             { label: '路径', csvHeader: '路径', yamlKeys: ['path'], location: 'top' as const },
-            { label: '案例描述', csvHeader: '案例描述', yamlKeys: ['description'], location: 'top' as const },
+            { label: '用例描述', csvHeader: '用例描述', yamlKeys: ['description'], location: 'top' as const },
         ];
         const msg = buildMissingColumnMessage(missing);
         expect(msg).toContain('路径');
-        expect(msg).toContain('案例描述');
+        expect(msg).toContain('用例描述');
         expect(msg).toContain('导致推送失败');
     });
 

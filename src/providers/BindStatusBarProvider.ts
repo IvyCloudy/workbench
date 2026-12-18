@@ -5,8 +5,8 @@
  * ----------------------------------------------------------------------------
  *  当活动编辑器打开的文件已参与 point ⇄ case 绑定时，
  *  在窗口底部状态栏显示一个可点击按钮：
- *    - 若当前文件为「测试要点」(md/xmind)  → 显示 "$(arrow-right) 跳转到已绑定的测试案例"
- *    - 若当前文件为「测试案例」(csv/yaml/json) → 显示 "$(arrow-right) 跳转到已绑定的测试要点"
+ *    - 若当前文件为「测试要点」(md/xmind)  → 显示 "$(arrow-right) 跳转到已绑定的测试用例"
+ *    - 若当前文件为「测试用例」(csv/yaml/json) → 显示 "$(arrow-right) 跳转到已绑定的测试要点"
  *    - 若当前文件未绑定或未打开合适类型的文件 → 隐藏
  *
  *  设计目标：
@@ -60,8 +60,8 @@ export function registerBindStatusBar(): vscode.Disposable[] {
 
             // 3) 依据角色配置文案与命令
             if (meta.role === 'point') {
-                statusBar.text = '$(arrow-right) 跳转到已绑定的测试案例';
-                statusBar.tooltip = `已绑定测试案例：${meta.boundToName}\n点击跳转`;
+                statusBar.text = '$(arrow-right) 跳转到已绑定的测试用例';
+                statusBar.tooltip = `已绑定测试用例：${meta.boundToName}\n点击跳转`;
                 statusBar.command = 'testcaseViewer.jumpToBoundCase';
             } else {
                 statusBar.text = '$(arrow-right) 跳转到已绑定的测试要点';

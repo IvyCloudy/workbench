@@ -29,7 +29,7 @@ export interface SummaryUiOptions {
     documentTitle?: string;
     /** 是否在文件行下方展开失败明细（tsId · reason 列表），默认 false */
     showFailureDetails?: boolean;
-    /** 顶部提示横幅（如删除场景的"真实总删除数 / 案例 vs 非案例"说明），可选 */
+    /** 顶部提示横幅（如删除场景的"真实总删除数 / 用例 vs 非用例"说明），可选 */
     note?: string;
 }
 
@@ -39,15 +39,15 @@ export interface SummaryUiOptions {
  * 仅需替换各阶段标题文案即可；总结视图部分字段直接复用 SummaryUiOptions。
  */
 export interface PushProgressOptions extends SummaryUiOptions {
-    /** 进度视图：VSCode 面板 tab 标题 & <title>（默认 "推送测试案例"） */
+    /** 进度视图：VSCode 面板 tab 标题 & <title>（默认 "推送测试用例"） */
     panelTitle?: string;
-    /** 进度视图主标题（推送中，默认 "正在推送测试案例..."） */
+    /** 进度视图主标题（推送中，默认 "正在推送测试用例..."） */
     progressTitle?: string;
     /** 进度视图主标题（已取消，默认 "已取消"） */
     progressCancelTitle?: string;
     /** 进度视图动作动词（副标题与取消说明使用，默认 "推送"） */
     progressVerb?: string;
-    /** 批量推送中被自动跳过的非案例文件数（不含 testcase_id），用于在进度视图头部提示 */
+    /** 批量推送中被自动跳过的非用例文件数（不含 testcase_id），用于在进度视图头部提示 */
     skippedCount?: number;
 }
 
@@ -70,7 +70,7 @@ export interface PushFileResult {
     costMs?: number;
     /** 整文件异常原因（对应 .aborted 的 reason 维度），批量下钻分析用 */
     reason?: string;
-    /** 非案例文件跳过条目（不含 testcase_id，未参与推送），仅用于批量汇总视图的灰色「已跳过」渲染 */
+    /** 非用例文件跳过条目（不含 testcase_id，未参与推送），仅用于批量汇总视图的灰色「已跳过」渲染 */
     nonCase?: boolean;
 }
 
@@ -85,7 +85,7 @@ interface PushProgressItem {
 export interface ValidateGateFileEntry {
     filePath: string;
     fileName: string;
-    /** 非案例文件跳过条目（不含 testcase_id，未参与推送）；仅用于在门控视图渲染灰色「已跳过」行，不计入阻断/提醒统计 */
+    /** 非用例文件跳过条目（不含 testcase_id，未参与推送）；仅用于在门控视图渲染灰色「已跳过」行，不计入阻断/提醒统计 */
     nonCase?: boolean;
     /** 该文件的所有 failures（含 severity/rowIndex/tsId 等，格式同 05g 内部） */
     failures: Array<{
@@ -109,8 +109,8 @@ export interface PushProgressPanel {
     update(item: PushProgressItem): void;
     /**
      * 切换当前阶段（影响进度视图头部文案）：
-     *   · validating → "正在校验测试案例..." / 完成 x / N
-     *   · pushing    → "正在推送测试案例..." / 已完成 x / N（默认阶段）
+     *   · validating → "正在校验测试用例..." / 完成 x / N
+     *   · pushing    → "正在推送测试用例..." / 已完成 x / N（默认阶段）
      */
     setPhase(phase: PushProgressPhase): void;
     /**
@@ -155,7 +155,7 @@ function buildSummaryStats(results: PushFileResult[]) {
     const errorFiles = results.filter(r => r.error).length;
     const skippedCount = results.filter(r => r.nonCase === true).length;
     const hasFailures = totalFail > 0 || errorFiles > 0;
-    // 全部为「已跳过」非案例文件（无成功/失败）时，用中性灰状态，避免误导为"成功"
+    // 全部为「已跳过」非用例文件（无成功/失败）时，用中性灰状态，避免误导为"成功"
     const allSkipped = totalFiles > 0 && skippedCount === totalFiles && !hasFailures;
     const statusColor = hasFailures ? '#dc3545' : allSkipped ? '#999' : '#28a745';
     const statusIcon = hasFailures ? '✕' : allSkipped ? '○' : '✓';
@@ -233,7 +233,7 @@ function buildFileRow(index: number, r: PushFileResult, opts?: SummaryUiOptions)
     ].filter(Boolean).join(' ');
 
     const statusHtml = isNonCase
-        ? '已跳过：非案例文件（不含 testcase_id）'
+        ? '已跳过：非用例文件（不含 testcase_id）'
         : isError
         ? escapeHtml(r.error!.length > 80 ? r.error!.slice(0, 80) + '…' : r.error!)
         : `成功 ${r.successCount} / 失败 ${r.failCount} / 共 ${r.total} 条`;
@@ -429,7 +429,7 @@ export function createPushProgress(totalFiles: number, options?: PushProgressOpt
     let _onOpenFile: ((result: PushFileResult) => Promise<void>) | undefined;
     // 当前阶段：validating（前置校验中）→ pushing（真正推送中）
     let _phase: PushProgressPhase = 'pushing';
-    // 批量推送中被自动跳过的非案例文件数（仅用于进度视图头部提示）
+    // 批量推送中被自动跳过的非用例文件数（仅用于进度视图头部提示）
     let _skippedCount = options?.skippedCount || 0;
     // 校验汇总视图的 pending resolver（用户点【取消】/【忽略并继续】时结算）
     let _validateGateResolver: ((decision: 'continue' | 'cancel') => void) | null = null;
@@ -448,8 +448,8 @@ export function createPushProgress(totalFiles: number, options?: PushProgressOpt
 
         const barColor = _cancelled ? '#f0a020' : '#0078d4';
         const _progressTitle = _phase === 'validating'
-            ? '正在校验测试案例...'
-            : (options?.progressTitle || '正在推送测试案例...');
+            ? '正在校验测试用例...'
+            : (options?.progressTitle || '正在推送测试用例...');
         const _progressCancelTitle = options?.progressCancelTitle || '已取消';
         const _verb = _phase === 'validating' ? '校验' : (options?.progressVerb || '推送');
         const headerTitle = _cancelled ? _progressCancelTitle : _progressTitle;
@@ -490,7 +490,7 @@ export function createPushProgress(totalFiles: number, options?: PushProgressOpt
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml(options?.panelTitle || '推送测试案例')}</title>
+<title>${escapeHtml(options?.panelTitle || '推送测试用例')}</title>
 <style>
     ${sharedCss()}
     .header{flex-shrink:0;padding:16px 20px 12px;border-bottom:1px solid var(--bd);background:#fafbfc}
@@ -507,7 +507,7 @@ export function createPushProgress(totalFiles: number, options?: PushProgressOpt
 <div class="header">
     <div class="header-title">${headerTitle}</div>
     <div class="header-sub">${headerSub}</div>
-${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个非案例文件已跳过（不含 testcase_id）</div>` : ''}
+${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个非用例文件已跳过（不含 testcase_id）</div>` : ''}
 </div>
 <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%"></div></div>
 <div class="file-list">${fileRows}</div>
@@ -540,7 +540,7 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
 
     // ──────────────── 前置校验汇总视图 HTML（05g 复用）────────────────────
     // 与 media/pages/table-editor/editor/05g-pre-validate-gate.js 语义完全一致：
-    //   · 分组：一张卡片 = 一行案例（或一个文件级问题），错误在前警告在后
+    //   · 分组：一张卡片 = 一行用例（或一个文件级问题），错误在前警告在后
     //   · 文件维度：外层按文件分区（章节标题带图标 + 问题条数），文件内按 rowIndex 升序
     //   · Q2=A：整批只要有 error → 只显示【关闭】按钮，禁止继续；
     //   · Q3=保留：全部 warn → 显示【取消】+【忽略并继续】
@@ -571,14 +571,14 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
 
         // 按文件构建单行（仅文件级汇总；不展开每行明细 → 明细通过点击文件名跳转到编辑器时由 05g 弹窗承载）
         const fileRowsHtml = entries.map((en, fi) => {
-            // 非案例跳过条目：灰色「已跳过」行，不参与阻断/提醒统计，点击可打开文件查看
+            // 非用例跳过条目：灰色「已跳过」行，不参与阻断/提醒统计，点击可打开文件查看
             if (en.nonCase === true) {
                 return `
     <div class="file-row" data-file-index="${fi}" data-file-path="${escapeHtml(en.filePath)}" title="点击打开：${escapeHtml(en.filePath)}">
         <div class="file-header">
             <span class="file-icon" style="color:#999">○</span>
             <span class="file-name-col" title="${escapeHtml(en.filePath)}">${escapeHtml(en.fileName)}</span>
-            <span class="file-status-col" title="该文件不含 testcase_id，推送时已自动跳过" style="color:#999">已跳过：非案例文件（不含 testcase_id）</span>
+            <span class="file-status-col" title="该文件不含 testcase_id，推送时已自动跳过" style="color:#999">已跳过：非用例文件（不含 testcase_id）</span>
         </div>
     </div>`;
             }
@@ -615,14 +615,14 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
             : `<button class="btn btn-primary" id="vgContinueBtn">忽略并继续</button>`;
         const hintText = hasError
             ? (totalWarn > 0 ? '请先修复"阻断"类问题；"提醒"类可修复后一并推送' : '请修复上述阻断问题后重新推送')
-            : '点击"忽略并继续"将推送包含"待补充"的案例，可稍后完善';
+            : '点击"忽略并继续"将推送包含"待补充"的用例，可稍后完善';
 
         return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml('案例格式校验')}</title>
+<title>${escapeHtml('用例格式校验')}</title>
 <style>
     ${sharedCss()}
     .vg-header{display:flex;align-items:center;padding:14px 20px;background:${headerBg};border-bottom:1px solid ${headerBd};gap:12px;flex-shrink:0}
@@ -641,7 +641,7 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
 <body>
 <div class="vg-header">
     <span class="vg-header-icon">${iconChar}</span>
-        <span class="vg-header-title">案例格式校验${titleSuffix}</span>
+        <span class="vg-header-title">用例格式校验${titleSuffix}</span>
     <span class="vg-header-stats">
         涉及 ${entries.length - skippedCount} 个文件
         ${errFileCount > 0 ? ` · <span class="s-err">${errFileCount}</span> 阻断` : ''}
@@ -663,7 +663,7 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
         var cb = document.getElementById('vgContinueBtn');
         if (cb) cb.onclick = function(){ vscode.postMessage({type:'validateGateResponse', decision:'continue'}); };
         // 文件行点击 → 在编辑器中打开（复用面板已有的 progressOpenFile 消息），
-        // 打开后由案例编辑器自动触发校验并弹出明细弹窗（05g），无需在本视图内展示明细。
+        // 打开后由用例编辑器自动触发校验并弹出明细弹窗（05g），无需在本视图内展示明细。
         document.querySelector('.file-list').addEventListener('click', function(e){
             var row = e.target.closest('.file-row');
             if (!row) return;
@@ -690,7 +690,7 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
         } else {
             modalPanel = vscode.window.createWebviewPanel(
                 'pushProgress',
-                options?.panelTitle || '推送测试案例',
+                options?.panelTitle || '推送测试用例',
                 { viewColumn: vscode.ViewColumn.Active, preserveFocus: true },
                 { enableScripts: true, retainContextWhenHidden: false },
             );
@@ -710,7 +710,7 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
             const fp = typeof msg.filePath === 'string' ? msg.filePath : '';
             if (fp) {
                 try {
-                    // 强制以案例编辑器（CustomEditor）打开：保证 BaseEditorProvider.panelMap
+                    // 强制以用例编辑器（CustomEditor）打开：保证 BaseEditorProvider.panelMap
                     // 中一定存在对应 webview 面板，后续 postFileLevelPreValidateGate 才能
                     // 拿到面板并弹出 05g 明细。若走 'vscode.open' 让系统决策，某些 csv/json
                     // 场景可能落到 TextEditor，导致 panelMap 未注册而 no-op。
@@ -774,8 +774,8 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
         setPhase(phase: PushProgressPhase) {
             _phase = phase;
             if (!isPanelDisposed(modalPanel)) {
-                // 切回进度视图时，同步将 tab 标题恢复为面板默认值（避免在推送阶段仍显示“案例格式校验”）
-                try { modalPanel.title = options?.panelTitle || '推送测试案例'; } catch (_) { /* ignore */ }
+                // 切回进度视图时，同步将 tab 标题恢复为面板默认值（避免在推送阶段仍显示“用例格式校验”）
+                try { modalPanel.title = options?.panelTitle || '推送测试用例'; } catch (_) { /* ignore */ }
                 modalPanel.webview.html = buildProgressHtml();
             }
         },
@@ -792,8 +792,8 @@ ${_skippedCount > 0 ? `    <div class="header-note">另有 ${_skippedCount} 个�
                     try { prev('cancel'); } catch (_) { /* ignore */ }
                 }
                 _validateGateResolver = resolve;
-                // 将 tab 标题临时切为“案例格式校验”，用户决策后恢复为面板默认标题（“推送测试案例”）
-                try { modalPanel.title = '案例格式校验'; } catch (_) { /* ignore */ }
+                // 将 tab 标题临时切为“用例格式校验”，用户决策后恢复为面板默认标题（“推送测试用例”）
+                try { modalPanel.title = '用例格式校验'; } catch (_) { /* ignore */ }
                 modalPanel.webview.html = buildValidateGateHtml(entries);
             });
         },

@@ -51,7 +51,7 @@ export async function initializeStorages(context: vscode.ExtensionContext): Prom
         console.error('[Storage] 初始化标记存储文件失败:', err?.message || err);
     });
 
-    // 工作区级：测试要点↔测试案例 绑定文件（每个 workspace 独立）
+    // 工作区级：测试要点↔测试用例 绑定文件（每个 workspace 独立）
     await ensurePointCaseBindings().catch(err => {
         console.error('[Storage] 初始化 point-case-bindings 失败:', err?.message || err);
     });

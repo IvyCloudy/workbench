@@ -32,7 +32,7 @@ describe('telemetryTsIdListProps · 遥测 tsId 列表压扁', () => {
         expect(props.syncedTsIdsTruncated).toBeUndefined();
     });
 
-    it('MBT 案例：埋点 testcase_id 去掉 MBT 前缀，计数按原始条数', () => {
+    it('MBT 用例：埋点 testcase_id 去掉 MBT 前缀，计数按原始条数', () => {
         const mbt = 'MBT58a41215a4be69bb3ca921687afa02f6';
         const raw = mbt.slice(3);
         const props = telemetryTsIdListProps({ deletedTestcaseIds: [mbt, 'TC001'] });

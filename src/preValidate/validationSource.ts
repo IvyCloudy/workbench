@@ -19,7 +19,7 @@ export { FILE_LEVEL_TSID } from '../utils/failureTsIds';
 /**
  * 识别目标文件类型 + 合规目录：不合规的文件不参与校验。
  *   · .yaml / .yml → 'yaml'；.csv → 'csv'；.json → 'json'
- *   · 三类均要求位于「测试任务/<任务>/测试案例/」合规目录内。
+ *   · 三类均要求位于「测试任务/<任务>/测试用例/」合规目录内。
  *
  * 口径对齐（2026-10-07 修复）：isInQualifiedDir 要求 parts[0]==='测试任务'，
  * 必须传「相对工作区根」的路径而非绝对路径；与 FileTypeChecker.isQualifiedFile

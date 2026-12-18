@@ -3,10 +3,10 @@ import { JsonFileParser } from '../parsers/json-parser';
 import { ensureTrackingColumns } from '../parsers';
 
 /**
- * 回归测试：JSON 案例文件「顶层形态保持」
+ * 回归测试：JSON 用例文件「顶层形态保持」
  *   - 顶层为数组（多条 / 单条）→ 回写仍为数组
  *   - 顶层为单个对象（单条）→ 回写仍为单个对象，不被误判为数组、也不丢失数据
- * 背景：避免「用案例编辑器打开、添加 testcase_id 后，数组被误写成单个字典 / 单对象被误写成数组」。
+ * 背景：避免「用用例编辑器打开、添加 testcase_id 后，数组被误写成单个字典 / 单对象被误写成数组」。
  */
 describe('json-parser 顶层形态保持（添加 testcase_id 后）', () => {
     let parser: JsonFileParser;

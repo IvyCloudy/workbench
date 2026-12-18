@@ -50,7 +50,7 @@ describe('复现：8 预校验失败 + 3 合法接口失败', () => {
             returnCode: 'SUC0000',
             body: data.map((r: any) => ({
                 type: '2', sourceId: r[TS_ID_COLUMN],
-                data: `案例【${r[TS_ID_COLUMN]}】缺少「步骤描述」内容`,
+                data: `用例【${r[TS_ID_COLUMN]}】缺少「步骤描述」内容`,
             })),
         }));
     });
@@ -61,7 +61,7 @@ describe('复现：8 预校验失败 + 3 合法接口失败', () => {
             { [TS_ID_COLUMN]: '' },                   // 2 空
             { [TS_ID_COLUMN]: 'TC12345' },            // 3 格式
             { [TS_ID_COLUMN]: 'MA12345' },            // 4 格式
-            { [TS_ID_COLUMN]: '案例ID123' },          // 5 格式
+            { [TS_ID_COLUMN]: '用例ID123' },          // 5 格式
             { [TS_ID_COLUMN]: '12345678-1234-1234-1234' }, // 6 格式
             { [TS_ID_COLUMN]: 'TC-abc-def' },         // 7 格式
             { [TS_ID_COLUMN]: 'test_case_x' },        // 8 格式
@@ -72,7 +72,7 @@ describe('复现：8 预校验失败 + 3 合法接口失败', () => {
         const hooks = baseHooks();
         await runPush({
             extensionContext: {} as any,
-            filePath: '/tmp/tt/测试任务/x/测试案例/push.csv',
+            filePath: '/tmp/tt/测试任务/x/测试用例/push.csv',
             rows: rows as any,
             resolveRowIndex: (i: number) => i + 1,
             frontPushIndexToRow: rows.map((_, i) => i + 1),

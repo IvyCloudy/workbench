@@ -6,7 +6,7 @@
  *  背景：
  *    CSV parser 的 sourceData 恒为 null（见 csv-parser.ts 实现），
  *    需从 tableData.headers + tableData.rows 组装以中文列名为 key 的对象数组，
- *    与 ENUM_VALIDATOR 的 csvKey（如「案例类型」「执行方式」）严格对齐，行级校验才能生效。
+ *    与 ENUM_VALIDATOR 的 csvKey（如「用例类型」「执行方式」）严格对齐，行级校验才能生效。
  *
  *  重复代码问题：
  *    · editValidationHandler._doValidate 和 batchPreValidate.validateFileForPush

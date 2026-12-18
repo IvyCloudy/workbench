@@ -1,25 +1,25 @@
 /**
  * ============================================================================
  *  utils/pushDataMapper.ts
- *  推送测试案例的字段映射工具
+ *  推送测试用例的字段映射工具
  * ----------------------------------------------------------------------------
  *  作用：
- *    将 YAML/CSV 解析后的数据行映射为后端「推送测试案例」接口
+ *    将 YAML/CSV 解析后的数据行映射为后端「推送测试用例」接口
  *    所要求的 caseList[] 字段格式。
  *
- *  仅在「新增测试案例文件」场景（sourcePlatform === 'testAgentMA'）使用，
+ *  仅在「新增测试用例文件」场景（sourcePlatform === 'testAgentMA'）使用，
  *  其他平台请保持原始数据透传。
  *
  *  映射入口 mapRowToCaseItem 会自动识别行的表头风格：
- *    - 含任一中文键（名称/步骤描述/预期结果/路径/前置条件/案例类型）→ 中文 CSV 分支
+ *    - 含任一中文键（名称/步骤描述/预期结果/路径/前置条件/用例类型）→ 中文 CSV 分支
  *    - 否则                                                          → YAML 结构化分支
  *
  *  ── YAML 结构化字段映射 ─────────────────────────────────
  *    接口字段           ← 数据源字段
  *    sourceId          ← testcase_id
  *    testCasePath      ← path
- *    testCaseName      ← name              （案例名称）
- *    testCaseDes       ← description       （案例描述）
+ *    testCaseName      ← name              （用例名称）
+ *    testCaseDes       ← description       （用例描述）
  *    testType          ← test_type / 执行方式（口语化输入自动归一化：'接口'→'接口自动化'、'界面'→'UI自动化'；其余命中白名单值保留，未填写或其它取值一律抛错，无默认值）
  *    type              ← type 字段（空 → '功能点类'；否则用用户传入值）
  *    priority          ← priority
@@ -36,9 +36,9 @@
  *    sourceId          ← testcase_id
  *    testCasePath      ← 路径
  *    testCaseName      ← 名称
- *    testCaseDes       ← 案例描述
+ *    testCaseDes       ← 用例描述
  *    testType          ← 执行方式（口语化输入自动归一化：'接口'→'接口自动化'、'界面'→'UI自动化'；其余命中白名单值保留，未填写或其它取值一律抛错，无默认值）
- *    type              ← 案例类型（空 → '功能点类'）
+ *    type              ← 用例类型（空 → '功能点类'）
  *    priority          ← 优先级
  *    preCondition      ← 前置条件
  *    description(接口) ← 步骤描述（解析「步骤x[:：]\n内容」结构，按步骤号提取）
@@ -62,7 +62,7 @@
 // 结构化映射错误
 // ----------------------------------------------------------------------------
 // 目的：让调用侧（pushCore.ts）可以在 catch 时判定错误来源、直接拿到"主表 1-based 行号"，
-//       再拼接出"第 N 行 案例 [xxx] 的第 K 个步骤缺少 operation ..."这样的
+//       再拼接出"第 N 行 用例 [xxx] 的第 K 个步骤缺少 operation ..."这样的
 //       用户友好文案，而不需要用正则去匹配 message。
 //
 // 行号来源：
@@ -71,7 +71,7 @@
 //   （mapper 只读特定业务字段，未知字段天然被忽略）。
 //
 // 字段说明：
-//   caseTag  —— 案例标识（testcase_id / 名称 / (未命名案例)），保持与 message 一致
+//   caseTag  —— 用例标识（testcase_id / 名称 / (未命名用例)），保持与 message 一致
 //   reason   —— 错误原因短标签，便于埋点归类（如 'missingTestcaseId' / 'missingOperation'）
 //   stepIdx  —— 步骤下标（0-based），仅在 reason='missingOperation' 时有值
 //   rowIndex —— 主表行号（1-based），从 row.__rowIndex 读取；上层未预贴时为 undefined
@@ -116,7 +116,7 @@ export function isMapError(err: any): err is Error & MapErrorFields {
 }
 
 /**
- * 案例附件 → 推送 payload 的 fileList。
+ * 用例附件 → 推送 payload 的 fileList。
  * 无附件返回 undefined（调用方据此不写 fileList key）；
  * 数据非法时抛结构化错误，供上层定位到附件列。
  */
@@ -136,7 +136,7 @@ function mapAttachmentsToPayload(
     } catch (err: any) {
         const detail = String(err?.message || err || '附件数据非法');
         throw makeMapError(
-            `案例 [${caseTag}] 的附件数据非法：${detail}`,
+            `用例 [${caseTag}] 的附件数据非法：${detail}`,
             { caseTag, reason: 'invalidAttachment', rowIndex },
         );
     }
@@ -235,7 +235,7 @@ function resolveTestType(raw: any, caseTag: string, rowIndex?: number): string {
     if (TEST_TYPE_VALUES.indexOf(v) !== -1) return v;
     const detail = v === '' ? '未填写' : `取值 "${v}" 不合法`;
     throw makeMapError(
-        `案例 [${caseTag}] 的「执行方式」${detail}，仅支持：${TEST_TYPE_VALUES.join(' / ')}（也可简写为「接口」/「界面」）。`,
+        `用例 [${caseTag}] 的「执行方式」${detail}，仅支持：${TEST_TYPE_VALUES.join(' / ')}（也可简写为「接口」/「界面」）。`,
         { caseTag, reason: 'invalidTestType', rowIndex }
     );
 }
@@ -306,7 +306,7 @@ export function fieldOrDefault(row: Record<string, any>, field: string, fallback
 /** 中文表头识别：只要行里出现任一中文关键键即视为 CSV 中文风格 */
 function isChineseHeaderRow(row: Record<string, any>): boolean {
     if (!row || typeof row !== 'object') return false;
-    const ZH_KEYS = ['名称', '步骤描述', '预期结果', '路径', '前置条件', '案例类型', '优先级'];
+    const ZH_KEYS = ['名称', '步骤描述', '预期结果', '路径', '前置条件', '用例类型', '优先级'];
     return ZH_KEYS.some((k) => Object.prototype.hasOwnProperty.call(row, k));
 }
 
@@ -349,20 +349,20 @@ function parseStepBlocks(text: string): Array<{ num: number; content: string }> 
 
 /** 中文 CSV 行 → 接口 caseList[] 项 */
 function mapChineseRowToCaseItem(row: Record<string, any>): Record<string, any> {
-    // MBT 案例（CMBT_AITEST）推送时 sourceId 去掉 MBT 前缀，本地 testcase_id 保持原值
+    // MBT 用例（CMBT_AITEST）推送时 sourceId 去掉 MBT 前缀，本地 testcase_id 保持原值
     const sourceId = normalizeSourceId(toStr(row['testcase_id']).trim());
-    const caseTag = sourceId || toStr(row['名称']) || '(未命名案例)';
+    const caseTag = sourceId || toStr(row['名称']) || '(未命名用例)';
     const rowIndex = pickRowIndex(row);
 
     // sourceId（testcase_id）必填
     if (sourceId === '') {
         throw makeMapError(
-            `案例 [${caseTag}] 缺少 testcase_id，请补全后再推送。`,
+            `用例 [${caseTag}] 缺少 testcase_id，请补全后再推送。`,
             { caseTag, reason: 'missingTestcaseId', rowIndex }
         );
     }
 
-    // 案例描述（testCaseDes）允许为空：不做前置校验，交由后端处理
+    // 用例描述（testCaseDes）允许为空：不做前置校验，交由后端处理
 
     // description：解析「步骤x[:：]\n内容」格式，按步骤号排序
     // 兼容：若文本中不含「步骤N:」结构但整段非空，则整段视为「步骤1」的内容
@@ -375,7 +375,7 @@ function mapChineseRowToCaseItem(row: Record<string, any>): Record<string, any> 
     const description: string[] = descBlocks.map(b => nl2br(b.content));
     if (description.length === 0) {
         throw makeMapError(
-            `案例 [${caseTag}] 缺少「步骤描述」内容，请补全后再推送。`,
+            `用例 [${caseTag}] 缺少「步骤描述」内容，请补全后再推送。`,
             { caseTag, reason: 'missingStepDesc', rowIndex }
         );
     }
@@ -411,7 +411,7 @@ function mapChineseRowToCaseItem(row: Record<string, any>): Record<string, any> 
     // 预期结果必填：至少要有一步存在非空预期，否则视为整体缺失预期
     if (expected.every(e => toStr(e).trim() === '')) {
         throw makeMapError(
-            `案例 [${caseTag}] 缺少「预期结果」，请补全后再推送。`,
+            `用例 [${caseTag}] 缺少「预期结果」，请补全后再推送。`,
             { caseTag, reason: 'missingExpected', rowIndex }
         );
     }
@@ -424,14 +424,14 @@ function mapChineseRowToCaseItem(row: Record<string, any>): Record<string, any> 
         sourceId,
         testCasePath: normalizePath(row['路径']),
         testCaseName: fieldOrDefault(row, '名称', ''),
-        testCaseDes:  unescapeCsvCell(row['案例描述']),
+        testCaseDes:  unescapeCsvCell(row['用例描述']),
         testType,
-        type:         fieldOrDefault(row, '案例类型', '功能点类'),
+        type:         fieldOrDefault(row, '用例类型', '功能点类'),
         priority:     fieldOrDefault(row, '优先级', '低'),
         preCondition: nl2br(unescapeCsvCell(row['前置条件'])),
         description,
         expected,
-        keyFlag: fieldOrDefault(row, '关键案例', '否'),
+        keyFlag: fieldOrDefault(row, '关键用例', '否'),
         projectDes: fieldOrDefault(row, '项目说明', ''),
         planExecNum: fieldOrDefault(row, '计划执行次数', 1),
         ...(fileList ? { fileList } : {}),
@@ -450,27 +450,27 @@ export function mapRowToCaseItem(row: Record<string, any>): Record<string, any> 
 
     const steps: any[] = Array.isArray(row['steps']) ? row['steps'] : [];
 
-    // MBT 案例（CMBT_AITEST）推送时 sourceId 去掉 MBT 前缀，本地 testcase_id 保持原值
+    // MBT 用例（CMBT_AITEST）推送时 sourceId 去掉 MBT 前缀，本地 testcase_id 保持原值
     const sourceId = normalizeSourceId(toStr(row['testcase_id']).trim());
-    // 案例标识，用于报错定位
-    const caseTag = sourceId || toStr(row['name']) || '(未命名案例)';
+    // 用例标识，用于报错定位
+    const caseTag = sourceId || toStr(row['name']) || '(未命名用例)';
     const rowIndex = pickRowIndex(row);
 
     // sourceId（testcase_id）必填
     if (sourceId === '') {
         throw makeMapError(
-            `案例 [${caseTag}] 缺少 testcase_id，请补全后再推送。`,
+            `用例 [${caseTag}] 缺少 testcase_id，请补全后再推送。`,
             { caseTag, reason: 'missingTestcaseId', rowIndex }
         );
     }
 
-    // 案例描述（testCaseDes / description）允许为空：不做前置校验，交由后端处理
+    // 用例描述（testCaseDes / description）允许为空：不做前置校验，交由后端处理
 
     // steps 必填：steps 缺失或为空数组时，description / expected 都会是 []，
     // 后端不接受空列表，前置拦截并给出更明确的报错定位。
     if (steps.length === 0) {
         throw makeMapError(
-            `案例 [${caseTag}] 缺少「步骤」（steps），请补全后再推送。`,
+            `用例 [${caseTag}] 缺少「步骤」（steps），请补全后再推送。`,
             { caseTag, reason: 'missingStepDesc', rowIndex }
         );
     }
@@ -480,7 +480,7 @@ export function mapRowToCaseItem(row: Record<string, any>): Record<string, any> 
         const op = toStr(s && s.operation).trim();
         if (op === '') {
             throw makeMapError(
-                `案例 [${caseTag}] 的第 ${idx + 1} 个步骤缺少 operation（操作步骤），请补全后再推送。`,
+                `用例 [${caseTag}] 的第 ${idx + 1} 个步骤缺少 operation（操作步骤），请补全后再推送。`,
                 { caseTag, reason: 'missingOperation', stepIdx: idx, rowIndex }
             );
         }
@@ -509,7 +509,7 @@ export function mapRowToCaseItem(row: Record<string, any>): Record<string, any> 
     // 预期结果必填：至少要有一步存在非空预期（ui/api/db 任一段填了即可），否则视为整体缺失预期
     if (expected.length === 0 || expected.every(e => toStr(e).trim() === '')) {
         throw makeMapError(
-            `案例 [${caseTag}] 缺少「预期结果」（每个步骤的 ui_expected / api_expected / db_expected 至少填其一），请补全后再推送。`,
+            `用例 [${caseTag}] 缺少「预期结果」（每个步骤的 ui_expected / api_expected / db_expected 至少填其一），请补全后再推送。`,
             { caseTag, reason: 'missingExpected', rowIndex }
         );
     }

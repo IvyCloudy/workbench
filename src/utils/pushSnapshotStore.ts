@@ -31,11 +31,11 @@ const TC_NO_COLUMN = 'testCaseNo';
 
 // 样例行的 testcase_id 占位文案（与 fileIdentifier.ts 中 TEMPLATE_EXAMPLE_TS_ID 保持一致）。
 // 说明：这些行不参与推送、也不应被 diff 判定为"新增行"，避免叠加绿色 xs-td-push-added 高亮。
-//   - 中文长版：`案例唯一标识，不可修改`
-//   - 中文短版：`案例唯一标识`
+//   - 中文长版：`用例唯一标识，不可修改`
+//   - 中文短版：`用例唯一标识`
 //   - 英文占位：`TESTCASE_ID`（插件自动填充/复制模板时的默认值，大小写不敏感）
-const TEMPLATE_EXAMPLE_TS_ID = '案例唯一标识，不可修改';
-const TEMPLATE_EXAMPLE_TS_ID_SHORT = '案例唯一标识';
+const TEMPLATE_EXAMPLE_TS_ID = '用例唯一标识，不可修改';
+const TEMPLATE_EXAMPLE_TS_ID_SHORT = '用例唯一标识';
 const TESTCASE_ID_PLACEHOLDER = 'TESTCASE_ID';
 
 /**
@@ -265,7 +265,7 @@ export function buildSnapshotsForFile(
     rows.forEach((row, rowIdx) => {
         const id = row[tsIdIdx] != null ? String(row[tsIdIdx]) : '';
         if (!id) return;
-        // 样例/占位行（'案例唯一标识[，不可修改]' / 'TESTCASE_ID'）不参与推送，
+        // 样例/占位行（'用例唯一标识[，不可修改]' / 'TESTCASE_ID'）不参与推送，
         // 也就不应写入推送快照——否则后续 diff 会把用户修改样例文本判为「变化」触发黄色高亮，
         // 与「样例行仅显示样例灰底、不参与任何差异高亮」的产品语义相悖。
         if (isPlaceholderTsId(id)) return;
@@ -424,7 +424,7 @@ export function diffPushSnapshot(
         if (id && isPlaceholderTsId(id)) return;
         // 检测新增行：当前数据中有但快照中不存在的行。
         // 防御 1：已有 testCaseNo 说明已被后端确认并推送过，即使快照中找不到（如快照损坏
-        // 或 tsId 被意外重新生成），也不应被标为新增行，避免已推送案例被误标绿。
+        // 或 tsId 被意外重新生成），也不应被标为新增行，避免已推送用例被误标绿。
         // 防御 2：占位/样例行从语义上不是"用户新增"的行，而是模板/占位数据。
         // 注意：推送失败的新增行仍保持新增语义，绿色新增与字段级失败红底可以共存；
         // 失败是否消除由 pushFailures 流程负责，不在快照 diff 阶段抢夺这个状态。

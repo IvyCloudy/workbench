@@ -1,4 +1,4 @@
-// ============ 测试案例页面 ============
+// ============ 测试用例页面 ============
 import { Table, Loading, Tooltip, debounce } from '../../common/index.js';
 
 const vscode = acquireVsCodeApi();
@@ -117,7 +117,7 @@ const vscode = acquireVsCodeApi();
     function loadMore() {
         if (isLoading || !hasMore) return;
         isLoading = true;
-        loading.show('加载测试案例...');
+        loading.show('加载测试用例...');
         loadMoreBtn.disabled = true;
         loadMoreBtn.querySelector('.txt').textContent = '加载中...';
 

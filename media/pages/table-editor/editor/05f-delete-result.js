@@ -92,7 +92,7 @@ function showDeleteResultModal(payload) {
                     + '（其中 ' + deletedSuccess + ' 条线上真实删除，'
                     + deletedSourceMissing + ' 条线上本不存在已同步清理）</div>';
             } else {
-                listEl.innerHTML = '<div class="xs-pr-empty">全部 ' + successCount + ' 条案例删除成功 🎉</div>';
+                listEl.innerHTML = '<div class="xs-pr-empty">全部 ' + successCount + ' 条用例删除成功 🎉</div>';
             }
         } else {
             var renderCount = Math.min(failures.length, __DR_MAX_INLINE);

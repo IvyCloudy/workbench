@@ -110,7 +110,7 @@ class TaskFolderDecorationProvider implements vscode.FileDecorationProvider {
                     return {
                         badge: '🔗',
                         color: new vscode.ThemeColor('charts.green'),
-                        tooltip: `已绑定测试案例：${meta.boundToName}`,
+                        tooltip: `已绑定测试用例：${meta.boundToName}`,
                     };
                 } else {
                     return {

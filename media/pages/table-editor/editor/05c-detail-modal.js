@@ -114,7 +114,7 @@ function openDetailModal(ri, field) {
     if (!dt || !dt.rowGroups) return;
     S._detailField = field;
     S._detailRowIdx = ri;
-    // MBT 案例：明细弹窗只读（仅路径列可改，明细内容冻结）
+    // MBT 用例：明细弹窗只读（仅路径列可改，明细内容冻结）
     S._detailFrozen = (typeof isMbtRow === 'function') && isMbtRow(ri);
     S._detailMods = new Set();
     S._detailSel = new Set();
@@ -150,7 +150,7 @@ function openDetailModal(ri, field) {
         }
         title.textContent = _baseTitle + typeTag + ' - 第 ' + (ri + 1) + ' 行';
     }
-    // MBT 案例：标题追加只读提示（只在此处执行一次，避免 renderDetailV2 重渲染时重复追加）
+    // MBT 用例：标题追加只读提示（只在此处执行一次，避免 renderDetailV2 重渲染时重复追加）
     if (S._detailFrozen) {
         var titleEl0 = document.getElementById('detailModalTitle');
         if (titleEl0) titleEl0.textContent += '（只读·' + MBT_FREEZE_NOTICE + '）';
@@ -447,7 +447,7 @@ function renderDetailV2() {
     html += '</div>'; // /.xs-dv2-right
 
     body.innerHTML = html;
-    // MBT 案例：明细弹窗冻结——所有输入只读、操作按钮隐藏，仅保留关闭/取消。
+    // MBT 用例：明细弹窗冻结——所有输入只读、操作按钮隐藏，仅保留关闭/取消。
     if (S._detailFrozen) {
         body.querySelectorAll('textarea, input').forEach(function (el) {
             el.setAttribute('readonly', 'readonly');
@@ -515,7 +515,7 @@ function renderDv2FieldCard(field, kind, innerHtml, withAddBtn, failCls) {
 function bindDv2Events() {
     var body = document.getElementById('detailModalBody');
     if (!body) return;
-    // MBT 案例：明细弹窗只读——不绑定任何写事件（切换步骤/展开查看仍可用，但由 DOM 后处理隐藏了写按钮）
+    // MBT 用例：明细弹窗只读——不绑定任何写事件（切换步骤/展开查看仍可用，但由 DOM 后处理隐藏了写按钮）
     if (S._detailFrozen) {
         body.querySelectorAll('.xs-dv2-step').forEach(function (el) {
             el.addEventListener('click', function (ev) {

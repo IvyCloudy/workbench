@@ -1,7 +1,7 @@
 /**
  * pointCaseDeleter 单元测试
  *
- * 覆盖（对齐后端「删除测试案例」结果契约）：
+ * 覆盖（对齐后端「删除测试用例」结果契约）：
  *   1. 入参校验：type 非法 / type=1|3 却缺 path → 抛错
  *   2. yaml / json / csv 三种格式命中删除（精确 / 前缀匹配）
  *   3. 仅 type ∈ {1,3} 触发删除；type=2/4 不删
@@ -121,7 +121,7 @@ describe('pointCaseDeleter · yaml 格式', () => {
   path: 交易/订单/支付
 `;
 
-    it('pcoTotal>0（功能条目路径）→ 前缀匹配删除其下所有案例', async () => {
+    it('pcoTotal>0（功能条目路径）→ 前缀匹配删除其下所有用例', async () => {
         const fp = writeYaml(dir, 'cases.yaml', YAML);
         // pcoTotal>0 且 path=账户中心/登录 → 命中 TC001/TC002/TC003（前缀）
         // 走 Multi 入口拿顶层聚合结果（remainingRecords 是文件级字段）
@@ -137,7 +137,7 @@ describe('pointCaseDeleter · yaml 格式', () => {
         expect(disk).not.toContain('TC001');
     });
 
-    it('pointTotal>1（测试点路径）→ 前缀匹配删除该测试点下所有案例', async () => {
+    it('pointTotal>1（测试点路径）→ 前缀匹配删除该测试点下所有用例', async () => {
         const fp = writeYaml(dir, 'cases.yaml', YAML);
         // pointTotal>1 且 path=交易/订单 → 命中 TC004/TC005
         const res = await deleteCasesFromCaseFileMulti(fp, [{
@@ -150,12 +150,12 @@ describe('pointCaseDeleter · yaml 格式', () => {
         expect(disk).not.toContain('TC005');
     });
 
-    it('pcoTotal=0 且 pointTotal=1（单案例路径）→ 精确匹配只删一条', async () => {
+    it('pcoTotal=0 且 pointTotal=1（单用例路径）→ 精确匹配只删一条', async () => {
         const fp = writeYaml(dir, 'cases.yaml', YAML);
         const res = await deleteCasesFromCaseFileMulti(fp, [{
             type: 1, path: '账户中心/登录/二次校验', pcoTotal: 0, pointTotal: 1,
         }]);
-        expect(res.deletedCount).toBe(2); // 二次校验下两条案例
+        expect(res.deletedCount).toBe(2); // 二次校验下两条用例
         expect(res.typeCount.type1).toBe(2); // 精确匹配
         expect(res.remainingRecords).toBe(3);
     });
@@ -211,7 +211,7 @@ describe('pointCaseDeleter · 前缀边界保护（越界不误删）', () => {
   path: 账户中心/登录超时
 `;
 
-    it('前缀匹配只删目标及其子路径，不越界误删同级兄弟案例', async () => {
+    it('前缀匹配只删目标及其子路径，不越界误删同级兄弟用例', async () => {
         const fp = writeYaml(dir, 'cases.yaml', YAML);
         // pcoTotal>0 → 前缀匹配模式
         const res = await deleteCasesFromCaseFile(fp, {
@@ -220,7 +220,7 @@ describe('pointCaseDeleter · 前缀边界保护（越界不误删）', () => {
         expect(res.deletedCount).toBe(1);
         expect(res.deletedCases.map(c => c.testcaseId)).toEqual(['TC001']);
         const disk = fs.readFileSync(fp, 'utf-8');
-        // 兄弟案例（路径为字符串延伸）必须保留，否则即为越界误删
+        // 兄弟用例（路径为字符串延伸）必须保留，否则即为越界误删
         expect(disk).toContain('TC002');
         expect(disk).toContain('TC003');
     });
@@ -234,12 +234,12 @@ describe('pointCaseDeleter · json 格式', () => {
     beforeEach(() => { dir = mkTmpDir(); });
     afterEach(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
 
-    it('数组结构 + 前缀匹配：删除 path 包含目标的所有案例', async () => {
+    it('数组结构 + 前缀匹配：删除 path 包含目标的所有用例', async () => {
         const fp = path.join(dir, 'cases.json');
         fs.writeFileSync(fp, JSON.stringify([
-            { testcase_id: 'JS001', name: '案例1', path: '交易/订单/创建' },
-            { testcase_id: 'JS002', name: '案例2', path: '交易/订单/支付' },
-            { testcase_id: 'JS003', name: '案例3', path: '账户/资料' },
+            { testcase_id: 'JS001', name: '用例1', path: '交易/订单/创建' },
+            { testcase_id: 'JS002', name: '用例2', path: '交易/订单/支付' },
+            { testcase_id: 'JS003', name: '用例3', path: '账户/资料' },
         ], null, 2), 'utf-8');
 
         const res = await deleteCasesFromCaseFileMulti(fp, [{
@@ -542,7 +542,7 @@ describe('pointCaseDeleter · 埋点', () => {
         });
     });
 
-    it('artifactId 缺省时→以案例文件 basename 兜底', () => {
+    it('artifactId 缺省时→以用例文件 basename 兜底', () => {
         const pp = {
             point: { type: 1, path: 'x', data: '', pcoTotal: 0, pointTotal: 1 },
             deletedCases: [],
@@ -594,26 +594,26 @@ describe('pointCaseDeleter · 埋点', () => {
 });
 
 // ============================================================================
-// 9.5) 案例文件清空后整体删除 + 绑定清理
+// 9.5) 用例文件清空后整体删除 + 绑定清理
 // ============================================================================
-describe('pointCaseDeleter · 案例文件清空', () => {
+describe('pointCaseDeleter · 用例文件清空', () => {
     beforeEach(() => {
         (getCaseOfPoint as any).mockReset();
         (removePathInBindings as any).mockReset();
         (removePathInBindings as any).mockResolvedValue(true);
     });
 
-    it('全部案例被删除后：案例文件从磁盘删除 + 清理绑定关系 + fileDeleted=true', async () => {
+    it('全部用例被删除后：用例文件从磁盘删除 + 清理绑定关系 + fileDeleted=true', async () => {
         const dir = mkTmpDir();
-        const fp = writeYaml(dir, 'cases.yaml', `- testcase_id: TC001\n  name: 唯一案例\n  path: 模块/功能/要点\n`);
+        const fp = writeYaml(dir, 'cases.yaml', `- testcase_id: TC001\n  name: 唯一用例\n  path: 模块/功能/要点\n`);
         expect(fs.existsSync(fp)).toBe(true);
 
-        // 精确匹配删除这一条案例 → 剩余行数 0
+        // 精确匹配删除这一条用例 → 剩余行数 0
         const res = await deleteCasesFromCaseFileMulti(fp, [{
             type: 1, path: '模块/功能/要点', pcoTotal: 0, pointTotal: 1, caseTotal: 1,
         }]);
 
-        // 1) 结果标记案例文件已删除
+        // 1) 结果标记用例文件已删除
         expect(res.fileDeleted).toBe(true);
         expect(res.deletedCount).toBe(1);
         expect(res.remainingRecords).toBe(0);
@@ -624,14 +624,14 @@ describe('pointCaseDeleter · 案例文件清空', () => {
         expect(removePathInBindings).toHaveBeenCalledWith(fp);
     });
 
-    it('部分删除（仍有剩余案例）→ 不删除文件、不清理绑定、fileDeleted=false', async () => {
+    it('部分删除（仍有剩余用例）→ 不删除文件、不清理绑定、fileDeleted=false', async () => {
         const dir = mkTmpDir();
         const fp = writeYaml(dir, 'cases.yaml',
-            `- testcase_id: TC001\n  name: 案例A\n  path: 模块/功能/要点A\n` +
-            `- testcase_id: TC002\n  name: 案例B\n  path: 模块/功能/要点B\n`);
+            `- testcase_id: TC001\n  name: 用例A\n  path: 模块/功能/要点A\n` +
+            `- testcase_id: TC002\n  name: 用例B\n  path: 模块/功能/要点B\n`);
         expect(fs.existsSync(fp)).toBe(true);
 
-        // 前缀匹配删除 要点A 下案例（仅 TC001）
+        // 前缀匹配删除 要点A 下用例（仅 TC001）
         const res = await deleteCasesFromCaseFileMulti(fp, [{
             type: 1, path: '模块/功能/要点A', pcoTotal: 0, pointTotal: 1, caseTotal: 1,
         }]);
@@ -646,8 +646,8 @@ describe('pointCaseDeleter · 案例文件清空', () => {
     it('多要点并集删除后恰好清空 → 同样整文件删除并清理绑定', async () => {
         const dir = mkTmpDir();
         const fp = writeYaml(dir, 'cases.yaml',
-            `- testcase_id: TC001\n  name: 案例A\n  path: 模块/功能/要点A\n` +
-            `- testcase_id: TC002\n  name: 案例B\n  path: 模块/功能/要点B\n`);
+            `- testcase_id: TC001\n  name: 用例A\n  path: 模块/功能/要点A\n` +
+            `- testcase_id: TC002\n  name: 用例B\n  path: 模块/功能/要点B\n`);
         expect(fs.existsSync(fp)).toBe(true);
 
         const res = await deleteCasesFromCaseFileMulti(fp, [

@@ -6,7 +6,7 @@
  *  职责：
  *    1. 实现 vscode.CustomEditorProvider 接口，为 CSV/YAML/JSON 三种文件提供统一编辑器能力。
  *    2. 为每个 webview panel 独享一份 EditorSession，避免多个 Tab 共享单例状态。
- *    3. 定义 PushStrategy 接口 + PushViaHttpClient 实现，接管「推送测试案例」主流程。
+ *    3. 定义 PushStrategy 接口 + PushViaHttpClient 实现，接管「推送测试用例」主流程。
  *    4. 接收前端消息（init/save/pushTestCase/openTextEditor）并派发。
  *    5. 抽象出 resolveFile / getErrorMessage / formatTypeName / pushStrategy 供子类定制。
  *  子类：
@@ -216,8 +216,8 @@ export class PushViaHttpClient implements PushStrategy {
             onWriteBackFailed: (errorMsg) => {
                 // 后端已成功但 testCaseNo 未能写回：追加一个警告弹窗，避免用户无感知重复推送。
                 // 注意：此处不发 pushError，避免覆盖后续 onComplete 的成功摘要。
-                showModal(webviewPanel, 'warning', '案例编号回写失败',
-                    `${baseName}\n\n后端推送已成功，但案例编号未能写回本地文件。请稍后手动刷新或重新打开文件。\n\n错误信息：${errorMsg}`);
+                showModal(webviewPanel, 'warning', '用例编号回写失败',
+                    `${baseName}\n\n后端推送已成功，但用例编号未能写回本地文件。请稍后手动刷新或重新打开文件。\n\n错误信息：${errorMsg}`);
             },
             markSelfSave: () => ctx.markSelfSave?.(),
             afterWriteBack: async ({ parsedSourceData, hasFailure }) => {
@@ -512,12 +512,12 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
         const resolved = this.resolveFile(document.uri);
         // 相对打开工作区的路径，用于清晰的错误说明（层级从工作区根起算）
         const relPath = vscode.workspace.asRelativePath(document.uri.fsPath, false);
-        webviewPanel.title = fileName + ' - 测试案例编辑器';
+        webviewPanel.title = fileName + ' - 测试用例编辑器';
         webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [this.extensionUri] };
 
         if (!resolved.qualified || !resolved.type) {
             // 「临时文件」文件夹内的文件：沿用历史行为，直接使用系统文本编辑器打开，
-            // 不进入案例编辑器、也不自动添加 testcase_id 字段。
+            // 不进入用例编辑器、也不自动添加 testcase_id 字段。
             // 注意：必须用 showTextDocument 而非 openWith(uri,'default') —— 本扩展对这些文件
             // 注册了 priority=default 的 custom editor，openWith('default') 会再次路由回本
             // custom editor，造成 dispose↔resolve 死循环。
@@ -528,7 +528,7 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
                 return;
             }
             // 其余不合格文件（含嵌套 测试任务、路径层级不对等）：静默切换到系统文本编辑器打开。
-            // 原因：custom editor 的 glob 匹配不够精细（如 `测试任务/测试任务/<任务>/测试案例/*.csv`
+            // 原因：custom editor 的 glob 匹配不够精细（如 `测试任务/测试任务/<任务>/测试用例/*.csv`
             // 这类嵌套错位路径也会命中 glob），双击时会进入本 provider；若渲染错误页会让用户困惑。
             // 这里直接复用 redirectToTextEditor，与「临时文件夹」路径一致，静默切换到默认文本编辑器，
             // 不弹错误页、不打扰用户。
@@ -538,11 +538,11 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
             return;
         }
 
-        // ── 打开门控（F8 演进）：默认全部用案例编辑器打开 ──
-        // 测试案例文件夹下、合格（目录层级合规）的 csv/json/yaml 一律用案例编辑器打开，
-        // 不再因"不含 testcase_id"而重定向到文本编辑器（F8：默认即用案例编辑器打开；
-        // 非案例文件仅限制部分功能——见下方 isCaseFile 透传与 webview 端功能开关）。
-        // 解析结果（precheck）复用给后续 prefetch，避免二次解析；hasKey 即"是否案例文件"。
+        // ── 打开门控（F8 演进）：默认全部用用例编辑器打开 ──
+        // 测试用例文件夹下、合格（目录层级合规）的 csv/json/yaml 一律用用例编辑器打开，
+        // 不再因"不含 testcase_id"而重定向到文本编辑器（F8：默认即用用例编辑器打开；
+        // 非用例文件仅限制部分功能——见下方 isCaseFile 透传与 webview 端功能开关）。
+        // 解析结果（precheck）复用给后续 prefetch，避免二次解析；hasKey 即"是否用例文件"。
         const precheck = await this.checkTestCaseIdField(resolved.type!, document.uri, log);
         const isCaseFile = precheck.hasKey;
 
@@ -576,8 +576,8 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
         //      避免出现「先无高亮 → 后异步刷新才上色」的短暂错觉。
         try {
             const { triggerEditValidationOnWebviewOpen } = await import('../preValidate/editValidationHandler');
-            // 非案例文件（不含 testcase_id）由 editValidationHandler._doValidate 内部闸门统一跳过校验
-            // 并清空残留高亮，此处无需分支；仅案例文件才产生红/黄高亮与校验弹窗。
+            // 非用例文件（不含 testcase_id）由 editValidationHandler._doValidate 内部闸门统一跳过校验
+            // 并清空残留高亮，此处无需分支；仅用例文件才产生红/黄高亮与校验弹窗。
             await triggerEditValidationOnWebviewOpen(filePath);
         } catch (e: any) {
             console.warn('[BaseEditorProvider] 触发编辑期校验失败（已忽略）:', e?.message || e);
@@ -585,7 +585,7 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
 
         // ---- YAML 语法级可解析性拦截 ----
         // 目的：拦截"YAML 库根本无法解析"的病态文件（未闭合引号 / mapping 崩坏 / anchor 冲突等）。
-        // 这些文件在案例编辑器中会因 parser 抛异常而拿到 null 数据 → 前端渲染空白表格
+        // 这些文件在用例编辑器中会因 parser 抛异常而拿到 null 数据 → 前端渲染空白表格
         // → 用户视角就是"打开后数据丢失"。
         //
         // 设计原则（区别于历史"结构启发式拦截"）：
@@ -774,18 +774,18 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
     }
 
     /**
-     * 打开门控（F5 演进）：测试案例文件夹下 csv/json/yaml 的内容决策。
-     * 仅当文件「位于测试案例文件夹且为 csv/json/yaml」（已由 resolveFile 判定 qualified）时运行。
+     * 打开门控（F5 演进）：测试用例文件夹下 csv/json/yaml 的内容决策。
+     * 仅当文件「位于测试用例文件夹且为 csv/json/yaml」（已由 resolveFile 判定 qualified）时运行。
      *
      * 决策：
-     *   - 含关键字段 testcase_id → 放行（hasKey=true），用案例编辑器打开。
-     *   - 不含 testcase_id → 重定向到文本编辑器（hasKey=false），不使用案例编辑器
-     *       （F5 默认行为；普通文件不应被误导成案例，除非用户显式「用案例编辑器打开」）。
+     *   - 含关键字段 testcase_id → 放行（hasKey=true），用用例编辑器打开。
+     *   - 不含 testcase_id → 重定向到文本编辑器（hasKey=false），不使用用例编辑器
+     *       （F5 默认行为；普通文件不应被误导成用例，除非用户显式「用用例编辑器打开」）。
      *
      * 解析成功时一并返回 tableData / sourceData，供后续 prefetch 复用，避免二次解析。
-     * 解析失败（文件损坏/无法解析）时保守返回 hasKey=false（按非案例文件处理，功能受限），
-     * 避免把"解析异常的文件"误判为完整案例、放开推送等能力；空文件已由各解析器返回空表，
-     * 不会被本分支命中（空表 → containsTestCaseId=false → 非案例）。
+     * 解析失败（文件损坏/无法解析）时保守返回 hasKey=false（按非用例文件处理，功能受限），
+     * 避免把"解析异常的文件"误判为完整用例、放开推送等能力；空文件已由各解析器返回空表，
+     * 不会被本分支命中（空表 → containsTestCaseId=false → 非用例）。
      */
     private async checkTestCaseIdField(
         type: FileType,
@@ -798,13 +798,13 @@ export abstract class BaseEditorProvider implements vscode.CustomEditorProvider 
             const hasKey = containsTestCaseId(parsed.tableData?.headers, parsed.sourceData, type);
             return { hasKey, tableData: parsed.tableData, sourceData: parsed.sourceData };
         } catch (err: any) {
-            log('⚠ 检查 testcase_id 字段失败（解析异常，按非案例文件处理）:', err?.message || err);
+            log('⚠ 检查 testcase_id 字段失败（解析异常，按非用例文件处理）:', err?.message || err);
             return { hasKey: false };
         }
     }
 
     /**
-     * 将不合格文件从案例编辑器重定向到系统文本编辑器打开（不弹错误页）。
+     * 将不合格文件从用例编辑器重定向到系统文本编辑器打开（不弹错误页）。
      *
      * ⚠️ 关键：不能在 resolveCustomEditor 里直接 dispose(webviewPanel)。
      *   直接 dispose 会让 VS Code 认为 CustomEditor 打开失败，弹出

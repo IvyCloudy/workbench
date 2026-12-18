@@ -1,14 +1,14 @@
 /**
- * pushCore.enumTypeValidators.ts —— 案例内容合法性校验器（B2 · 强制阻断）
+ * pushCore.enumTypeValidators.ts —— 用例内容合法性校验器（B2 · 强制阻断）
  * -----------------------------------------------------------------------------
- * 需求来源：《案例推送前置校验-待补充拦截需求文档》2.3.3 / 2.3.4 / 2.4.2
+ * 需求来源：《用例推送前置校验-待补充拦截需求文档》2.3.3 / 2.3.4 / 2.4.2
  *
  * 交付两类"失败类"（severity='error'）校验器，命中即从 payload 剔除：
  *   1. ENUM_VALIDATOR         —— 枚举字段取值合法性
- *      · 案例类型   type       ↔ csv「案例类型」  ：功能点类 / 流程类 / 界面类 / …
+ *      · 用例类型   type       ↔ csv「用例类型」  ：功能点类 / 流程类 / 界面类 / …
  *      · 执行方式   test_type  ↔ csv「执行方式」  ：手工 / 自动化
  *      · 优先级     priority   ↔ csv「优先级」    ：高 / 中 / 低
- *      · 关键案例   key_flag   ↔ csv「关键案例」  ：是 / 否 / 0 / 1
+ *      · 关键用例   key_flag   ↔ csv「关键用例」  ：是 / 否 / 0 / 1
  *   2. PLAN_EXEC_NUM_VALIDATOR —— 数据类型字段（计划执行次数 plan_exec_num）
  *      · 必须为非负整数（含 0）；空 / 文本 / 负数 / 小数 均判为不合法
  *
@@ -21,7 +21,7 @@
  *       列存在 → 严格校验：缺失 / 空值 / 取值非法 一律 error 硬拦截、剔除该行。
  *     test_type / priority 始终为 error 级硬拦截（命中行从 payload 剔除）；
  *     以上 CSV（中文列名）与 YAML（英文键）同原则，type / key_flag 一致。
- *   · reason 文案模板：`案例{字段中文名}取值不合法：{当前值}，应为 {合法集合/类型}}`，
+ *   · reason 文案模板：`用例{字段中文名}取值不合法：{当前值}，应为 {合法集合/类型}}`，
  *     与"待补充"文案风格保持一致，便于前端 05g 列表统一渲染。
  *
  * 允许取值集合（2026-09-19 P0 修复）：
@@ -40,7 +40,7 @@ import type { PushInterfaceField } from '../utils/pushFailure';
 import { getEnumValues, normalizeTestTypeInput } from '../utils/caseEnumValues';
 
 /**
- * 从配置中拉取「关键案例」合法取值（严格按 testcaseViewer.enum.keyFlag 为准，默认仅「是/否」）。
+ * 从配置中拉取「关键用例」合法取值（严格按 testcaseViewer.enum.keyFlag 为准，默认仅「是/否」）。
  * 2026-09-19：根据需求调整，移除旧 CSV 的 0/1 兵岭，keyFlag 完全以配置清单为准。
  * 单独抽出方法便于测试注入 & 与 pushDataMapper 行为一致。
  */
@@ -49,7 +49,7 @@ function readKeyFlagValues(): readonly string[] {
 }
 
 /**
- * 案例类型（`type` / 「案例类型」）合法取值 —— @deprecated 请优先使用 getEnumValues('caseType')。
+ * 用例类型（`type` / 「用例类型」）合法取值 —— @deprecated 请优先使用 getEnumValues('caseType')。
  * 保留 export 是为了向后兼容既有单测（如 pushCoreEnumTypeValidators.test.ts）。
  * 首次求值 = 模块加载时的 VSCode 配置快照；运行期以 getEnumValues 为准。
  */
@@ -61,7 +61,7 @@ export const TEST_TYPE_VALUES: readonly string[] = getEnumValues('testType');
 /** 优先级（`priority` / 「优先级」）合法取值 —— @deprecated 请优先使用 getEnumValues('priority')。 */
 export const PRIORITY_VALUES: readonly string[] = getEnumValues('priority');
 
-/** 关键案例（`key_flag` / 「关键案例」）合法取值—— @deprecated 请优先使用 readKeyFlagValues()。 */
+/** 关键用例（`key_flag` / 「关键用例」）合法取值—— @deprecated 请优先使用 readKeyFlagValues()。 */
 export const KEY_FLAG_VALUES: readonly string[] = readKeyFlagValues();
 
 /** 单个枚举字段的校验规则条目。 */
@@ -78,14 +78,14 @@ interface EnumFieldRule {
     field: PushInterfaceField;
     /**
      * 命中该字段时的严重级（非空取值命中时）：默认 'error'（硬拦截剔除该行）。
-     * type（案例类型）置 'error'，但其空值是否降级由 emptySeverity 与
+     * type（用例类型）置 'error'，但其空值是否降级由 emptySeverity 与
      * "type 列是否存在"共同决定（runValidators 注入 typeColPresent，列存在时空值强制 error）。
      */
     severity?: 'error' | 'warn';
     /**
      * 字段存在但值为空串（CSV 单元格留空 / 字段为空）时的严重级。
      *   · 默认缺省：沿用 severity（多数字段空值即非法 → error）。
-     *   · type（案例类型）/ key_flag（关键案例）置 'warn'：仅当该列在"整个文件中缺失"时生效；
+     *   · type（用例类型）/ key_flag（关键用例）置 'warn'：仅当该列在"整个文件中缺失"时生效；
      *     若列存在（colPresent[field]=true），空值会被强制升为 error（严格校验，与 type 同原则）。
      */
     emptySeverity?: 'error' | 'warn';
@@ -95,13 +95,13 @@ interface EnumFieldRule {
  * 4 项枚举字段规则表 —— 顺序即 reason 拼装顺序（同行多字段命中时按此顺序汇总）。
  * P0 修复（2026-09-19）：allowed 改为 readAllowed 惰性求值，与 pushDataMapper 共用同一份配置源。
  * 注意：4 个中文列名与 package.json 的 headerLabels 及 media/pages/table-editor 现网列头保持严格一致；
- *       其中 keyFlag 的中文名以代码/CSV 现实为准 = 「关键案例」（需求文档的「关键标识」为历史草稿用词）。
+ *       其中 keyFlag 的中文名以代码/CSV 现实为准 = 「关键用例」（需求文档的「关键标识」为历史草稿用词）。
  */
 const ENUM_RULES: readonly EnumFieldRule[] = [
-    { yamlKey: 'type',       csvKey: '案例类型', label: '案例类型', readAllowed: () => getEnumValues('caseType'), field: 'type',    severity: 'error', emptySeverity: 'warn' },
+    { yamlKey: 'type',       csvKey: '用例类型', label: '用例类型', readAllowed: () => getEnumValues('caseType'), field: 'type',    severity: 'error', emptySeverity: 'warn' },
     { yamlKey: 'test_type',  csvKey: '执行方式', label: '执行方式', readAllowed: () => getEnumValues('testType'), field: 'testType'},
     { yamlKey: 'priority',   csvKey: '优先级',   label: '优先级',   readAllowed: () => getEnumValues('priority'), field: 'priority'},
-    { yamlKey: 'key_flag',   csvKey: '关键案例', label: '关键案例', readAllowed: readKeyFlagValues,               field: 'keyFlag' },
+    { yamlKey: 'key_flag',   csvKey: '关键用例', label: '关键用例', readAllowed: readKeyFlagValues,               field: 'keyFlag' },
 ];
 
 /**
@@ -224,7 +224,7 @@ export function makeEnumValidator(colPresent: Record<string, boolean>): RowValid
             if (hitLabels.length === 0) return null;
             return {
                 tsId,
-                // 文案精简（2026-09-19）：去掉"案例存在枚举字段取值不合法，将导致推送校验失败："冗余前缀，
+                // 文案精简（2026-09-19）：去掉"用例存在枚举字段取值不合法，将导致推送校验失败："冗余前缀，
                 // 严重级与行为指引已由 05g 弹窗组头承载，bullet 只保留"字段错在哪"的事实。
                 reason: hitLabels.join('；'),
                 field: hitFields[0], // 兼容单值口径：primaryField = 第一个命中字段
@@ -258,31 +258,31 @@ export function makeEnumValidator(colPresent: Record<string, boolean>): RowValid
 }
 
 /**
- * 整个文件中 type（案例类型）列是否"存在"。
+ * 整个文件中 type（用例类型）列是否"存在"。
  *   · YAML：任一行含 `type` 键（值可空，只要键存在即视为列存在）；
- *   · CSV ：任一行含「案例类型」列（parser 已把中文列名作为行对象 key）。
+ *   · CSV ：任一行含「用例类型」列（parser 已把中文列名作为行对象 key）。
  * 该判定只依赖行对象本身，无需 headers，便于 runValidators 在推送期 / 编辑期复用同一口径。
  *
- * 注意：此处只认规范键（type / 案例类型）。线上无遗留变体表头文件，仅以规范键判定列存在性。
+ * 注意：此处只认规范键（type / 用例类型）。线上无遗留变体表头文件，仅以规范键判定列存在性。
  */
 export function isTypeColumnPresent(rows: readonly RowLike[]): boolean {
     for (const r of rows) {
         if (r && typeof r === 'object') {
-            if ((r as any)['type'] !== undefined || (r as any)['案例类型'] !== undefined) return true;
+            if ((r as any)['type'] !== undefined || (r as any)['用例类型'] !== undefined) return true;
         }
     }
     return false;
 }
 
 /**
- * 整个文件中 key_flag（关键案例）列是否"存在"。判定口径同 isTypeColumnPresent：
+ * 整个文件中 key_flag（关键用例）列是否"存在"。判定口径同 isTypeColumnPresent：
  *   · YAML：任一行含 `key_flag` 键；
- *   · CSV ：任一行含「关键案例」列。
+ *   · CSV ：任一行含「关键用例」列。
  */
 export function isKeyFlagColumnPresent(rows: readonly RowLike[]): boolean {
     for (const r of rows) {
         if (r && typeof r === 'object') {
-            if ((r as any)['key_flag'] !== undefined || (r as any)['关键案例'] !== undefined) return true;
+            if ((r as any)['key_flag'] !== undefined || (r as any)['关键用例'] !== undefined) return true;
         }
     }
     return false;
@@ -332,7 +332,7 @@ export const PLAN_EXEC_NUM_VALIDATOR: RowValidator = {
         const shown = (v === '' || v === undefined || v === null) ? '空' : `"${String(v)}"`;
         return {
             tsId,
-            // 文案精简（2026-09-19）：去掉"案例的计划执行次数取值不合法，将导致推送校验失败："冗余前缀，
+            // 文案精简（2026-09-19）：去掉"用例的计划执行次数取值不合法，将导致推送校验失败："冗余前缀，
             // 与枚举校验器保持一致，只保留"字段=值（应为...）"事实描述。
             reason: `计划执行次数=${shown}（应为非负整数）`,
             field: 'planExecNum',

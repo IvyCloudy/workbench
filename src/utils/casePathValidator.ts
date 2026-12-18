@@ -1,5 +1,5 @@
 /**
- * 案例路径合法性校验
+ * 用例路径合法性校验
  * ----------------------------------------------------------------------------
  * 与其它行级字段校验同构：空值由 validators.PATH_EMPTY_VALIDATOR 逐行拦截并高亮；
  * 本模块只负责「非空 path 调用接口判定」，再把结果按行还原成 PushFailureItem。
@@ -28,21 +28,21 @@ import {
 } from './caseRowFields';
 
 /** 标准化失败（如 `/`、`\`）的本地判定文案，与接口判定三类文案同构 */
-const CASE_PATH_INVALID_FORMAT = '路径格式无效，请核对路径';
+const CASE_PATH_INVALID_FORMAT = '路径格式无效，请前往精益平台「TCO测试大纲」页面检查路径配置。';
 
 /**
  * 依据接口返回项判定路径是否合法；返回 null 表示合法。
- * 合法结构：功能条目/{测试点路径}/末级测试要点 —— 案例必须挂在末级测试要点上。
+ * 合法结构：功能条目/{测试点路径}/末级测试要点 —— 用例必须挂在末级测试要点上。
  * 文案只描述路径本身的问题，不写推送动作（同一 reason 也用于打开文件通路的 05g 卡片）。
  */
 export function evaluateTcoPath(item: TcoPathQueryItem): string | null {
-    if (item.tcoType === 1) return '路径为功能条目，无测试要点，请核对路径';
+    if (item.tcoType === 1) return '路径中的功能条目下无测试要点，请前往精益平台「TCO测试大纲」页面检查路径配置。';
     if (item.tcoType === 2) {
-        if (item.pointTotal > 1) return '路径为非末级测试要点，请核对路径';
-        if (item.pointTotal === 0 && item.type === 3) return '路径上的测试要点不存在，请核对路径';
+        if (item.pointTotal > 1) return '路径中的测试要点非末级，请前往精益平台「TCO测试大纲」页面检查路径配置。';
+        if (item.pointTotal === 0 && item.type === 3) return '路径中的测试要点不存在，请前往精益平台「TCO测试大纲」页面检查路径配置。';
         return null;
     }
-    console.warn('[案例路径校验] 接口返回未知 tcoType，按合法放行:', item.tcoPath, item.tcoType);
+    console.warn('[用例路径校验] 接口返回未知 tcoType，按合法放行:', item.tcoPath, item.tcoType);
     return null;
 }
 
@@ -154,7 +154,7 @@ export async function collectPathFailuresForFile(
                 verdicts.set(echoed, evaluateTcoPath(it));
             }
         } catch (e: any) {
-            console.warn('[案例路径校验] 接口异常，跳过路径判定:', filePath, e?.message || e);
+            console.warn('[用例路径校验] 接口异常，跳过路径判定:', filePath, e?.message || e);
         }
         // 未回显 / 异常的路径不写结论，下次校验仍会重试
     }

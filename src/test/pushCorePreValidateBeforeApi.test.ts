@@ -1,7 +1,7 @@
 /**
  * pushCore · 预校验拦截保证（端到端）
  * ----------------------------------------------------------------------------
- * 核心契约：testcase_id 的全部预校验（占位 / 空 / 案例唯一标识格式）都必须发生在
+ * 核心契约：testcase_id 的全部预校验（占位 / 空 / 用例唯一标识格式）都必须发生在
  * 调用推送接口（pushTestCase）之前，与"样例数据 / 占位符校验"共用同一道闸门。
  * 本文件用真实 runPush 流程 + mock 掉真实接口，证明：
  *   1) 整份文件全是非法格式时，pushTestCase 绝不被调用；
@@ -89,7 +89,7 @@ describe('pushCore 预校验拦截保证：非法格式行在调用推送接口�
         expect(hooks.onComplete).toHaveBeenCalledTimes(1);
         const failures = hooks.onComplete.mock.calls[0][0].failures;
         expect(failures).toHaveLength(1);
-        expect(failures[0].reason).toContain('案例唯一标识规范');
+        expect(failures[0].reason).toContain('用例唯一标识规范');
         // sourceId 格式非法以字段级复合码 sourceId.format 为主（不兜底为 fieldInvalid）
         expect(failures[0].category).toBe('sourceId.format');
         expect(failures[0].field).toBe('sourceId');

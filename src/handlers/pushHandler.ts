@@ -28,13 +28,13 @@ const PUSH_EXTENSIONS = new Set(['.csv', '.yaml', '.yml', '.json']);
 // ============================================
 
 /**
- * 递归扫描目录，收集所有可推送的测试案例文件。
+ * 递归扫描目录，收集所有可推送的测试用例文件。
  */
 async function collectPushableFiles(dirOrFiles: vscode.Uri[]): Promise<{ uri: vscode.Uri; relativePath: string }[]> {
     const result: { uri: vscode.Uri; relativePath: string }[] = [];
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
 
-    // 严格的层级合规过滤：批量递归扫描时跳过层级错位文件（如 测试任务/测试任务/<任务>/测试案例/*.csv），
+    // 严格的层级合规过滤：批量递归扫描时跳过层级错位文件（如 测试任务/测试任务/<任务>/测试用例/*.csv），
     // 与右键菜单 when 子句 / FileTypeChecker.isQualifiedFile 的锚定口径保持一致。
     // 单文件直接传入时也走同一过滤：由用户显式选择，不合格的在上游还会由 pushSingleFile 校验兜底。
     const isQualified = (fullPath: string): boolean => {
@@ -56,9 +56,9 @@ async function collectPushableFiles(dirOrFiles: vscode.Uri[]): Promise<{ uri: vs
             for (const entry of entries) {
                 if (entry.isFile() && PUSH_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
                     const fullPath = path.join(target.fsPath, entry.name);
-                    // 临时文件夹内的文件不识别为案例，批量推送时直接跳过（不作为失败项）。
+                    // 临时文件夹内的文件不识别为用例，批量推送时直接跳过（不作为失败项）。
                     if (isInTempFolder(fullPath)) continue;
-                    // 层级错位文件：同样当作"不识别为案例"直接跳过，而非作为失败项上报，
+                    // 层级错位文件：同样当作"不识别为用例"直接跳过，而非作为失败项上报，
                     // 避免用户选中外层文件夹时把嵌套错位目录下的文件混入批量结果。
                     if (!isQualified(fullPath)) continue;
                     result.push({
@@ -73,7 +73,7 @@ async function collectPushableFiles(dirOrFiles: vscode.Uri[]): Promise<{ uri: vs
             }
         } else if (stats.isFile() && PUSH_EXTENSIONS.has(path.extname(target.fsPath).toLowerCase())) {
             const filePath = target.fsPath;
-            // 临时文件夹内的文件不识别为案例，批量推送时直接跳过（不作为失败项）。
+            // 临时文件夹内的文件不识别为用例，批量推送时直接跳过（不作为失败项）。
             if (isInTempFolder(filePath)) continue;
             // 层级错位文件同样跳过，口径对齐递归分支。
             if (!isQualified(filePath)) continue;
@@ -133,7 +133,7 @@ async function pushSingleFile(
     // 检查是否在合规目录
     const fileCheck = FileTypeChecker.isQualifiedFile(fileUri);
     if (!fileCheck.qualified) {
-        const reason = '文件不在合规目录下（测试任务/<任务文件夹>/测试案例/）';
+        const reason = '文件不在合规目录下（测试任务/<任务文件夹>/测试用例/）';
         const failure: PushFailureItem = {
             tsId: '',
             reason,
@@ -267,7 +267,7 @@ async function pushSingleFile(
                 },
                 onWriteBackFailed: (errorMsg) => {
                     // 后端已成功但编号回写失败：保留 onComplete 的成功结果，追加一条带分类的回写失败项。
-                    const reason = `案例编号回写失败: ${errorMsg}`;
+                    const reason = `用例编号回写失败: ${errorMsg}`;
                     const wbFailure: PushFailureItem = { tsId: '', reason, category: classifyFailure({ reason }), field: failureFieldOf({ reason }) };
                     const base = finalResult || { successCount: 0, failures: [], total: rows.length, skipped: 0 };
                     finalResult = {
@@ -324,12 +324,12 @@ async function pushSingleFile(
 }
 
 /**
- * 在案例文件页面内展示弹窗（webview 内自定义模态框，与编辑器内推送同款效果）：
- * - 目标文件的案例编辑器已打开 → 直接复用其 panel，页面内浮层弹窗；
- * - 未打开 → 先以案例编辑器打开该文件，再在其页面内弹窗；
+ * 在用例文件页面内展示弹窗（webview 内自定义模态框，与编辑器内推送同款效果）：
+ * - 目标文件的用例编辑器已打开 → 直接复用其 panel，页面内浮层弹窗；
+ * - 未打开 → 先以用例编辑器打开该文件，再在其页面内弹窗；
  * - 打开失败 / 无宿主文件（如文件夹推送）→ 退回独立模态框页面（showModal 'default'）。
  *
- * 用于资源管理器推送的预检提示（已跳过非案例文件 / 无可推送文件），
+ * 用于资源管理器推送的预检提示（已跳过非用例文件 / 无可推送文件），
  * 避免这些弹窗单独打开一个 standaloneModal tab。
  */
 async function showModalInCasePage(
@@ -358,7 +358,7 @@ async function showModalInCasePage(
 // ============================================
 
 /**
- * 资源管理器右键「推送测试案例」入口（支持单文件 / 多文件 / 文件夹）。
+ * 资源管理器右键「推送测试用例」入口（支持单文件 / 多文件 / 文件夹）。
  *
  * 单文件：复用编辑器内推送完整流程（打开编辑器 → runPush → 内嵌弹窗展示结果）。
  * 多文件：批量推送模式（自定义进度面板 + 总结弹窗）。
@@ -373,7 +373,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
 
     // ─── 阶段 1：收集可推送文件 ─────────────────────────────────────────────
     const collected = await collectPushableFiles(targets);
-    // F8：非案例文件（不含 testcase_id）不提供推送，剔除并提示
+    // F8：非用例文件（不含 testcase_id）不提供推送，剔除并提示
     const files: { uri: vscode.Uri; relativePath: string }[] = [];
     const skippedNonCase: { uri: vscode.Uri; relativePath: string }[] = [];
     for (const f of collected) {
@@ -386,7 +386,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
             } catch { /* 保守 */ }
         } else {
             // 不可识别扩展名（collectPushableFiles 已按白名单预过滤，此处正常不可达，
-            // 作为防御：不视为案例文件，标记为「已跳过」而非后续校验才失败）。
+            // 作为防御：不视为用例文件，标记为「已跳过」而非后续校验才失败）。
             isCase = false;
         }
         if (isCase) files.push(f);
@@ -395,28 +395,28 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
     // 是否强制走批量（汇总）流程：
     //   · 选中文件数 > 1（多选），或
     //   · 任一 target 为文件夹（文件夹本身只占 1 个 target，但内部可能含多个/各类文件，
-    //     统一以汇总界面承载，避免单文件编辑器内推送路径漏掉非案例/多文件语境）。
+    //     统一以汇总界面承载，避免单文件编辑器内推送路径漏掉非用例/多文件语境）。
     const hasFolderTarget = targets.some(t => {
         try { return fs.statSync(t.fsPath).isDirectory(); } catch { return false; }
     });
     const forceBatch = targets.length > 1 || hasFolderTarget;
 
-    // 页内浮层兜底：仅"单选且全为非案例文件 且非文件夹"（无批量汇总面板承载）时使用。
-    // 只要有任一案例文件（files.length >= 1），或选择文件数 > 1（多选），或含文件夹 target，
-    // 都走批量汇总界面，非案例以灰色「已跳过」行承载——此处不再弹窗，
-    // 避免该浮层与后续推送结果浮层叠在同一案例编辑器页内造成两层堆叠。
+    // 页内浮层兜底：仅"单选且全为非用例文件 且非文件夹"（无批量汇总面板承载）时使用。
+    // 只要有任一用例文件（files.length >= 1），或选择文件数 > 1（多选），或含文件夹 target，
+    // 都走批量汇总界面，非用例以灰色「已跳过」行承载——此处不再弹窗，
+    // 避免该浮层与后续推送结果浮层叠在同一用例编辑器页内造成两层堆叠。
     if (skippedNonCase.length > 0 && files.length === 0 && !forceBatch) {
         const modalHostPath = skippedNonCase[0].uri.fsPath;
         const skipDetail = skippedNonCase.map(s => s.relativePath).join('\n');
-        await showModalInCasePage(modalHostPath, 'warning', '已跳过非案例文件',
+        await showModalInCasePage(modalHostPath, 'warning', '已跳过非用例文件',
             skippedNonCase.length === 1
-                ? `该文件不含 testcase_id，不是有效的测试案例，已跳过（不会推送）：\n\n${skipDetail}`
-                : `以下 ${skippedNonCase.length} 个文件不含 testcase_id，不是有效的测试案例，已跳过（不会推送）：\n\n${skipDetail}`);
+                ? `该文件不含 testcase_id，不是有效的测试用例，已跳过（不会推送）：\n\n${skipDetail}`
+                : `以下 ${skippedNonCase.length} 个文件不含 testcase_id，不是有效的测试用例，已跳过（不会推送）：\n\n${skipDetail}`);
         return;
     }
     if (files.length === 0) {
         if (skippedNonCase.length > 0) {
-            // 多选全为非案例文件，或选中了文件夹（文件夹 target 内部全为非案例）：直接弹批量汇总界面，
+            // 多选全为非用例文件，或选中了文件夹（文件夹 target 内部全为非用例）：直接弹批量汇总界面，
             // 以灰色「已跳过」行承载，与常规批量推送体验一致，不再弹页内浮层。
             TelemetryService.sendTelemetryEvent('explorerPush.batch.start', {
                 fileCount: String(skippedNonCase.length), isMulti: '1',
@@ -440,21 +440,21 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
                 {
                     panelTitle: '推送结果',
                     headerTitle: '推送完成',
-                    note: '所选文件均不含 testcase_id，已全部跳过，未推送任何案例。',
+                    note: '所选文件均不含 testcase_id，已全部跳过，未推送任何用例。',
                 },
             );
             return;
         }
-        // 无可推送文件（既无案例也无非案例被识别）：保持页内浮层提示
+        // 无可推送文件（既无用例也无非用例被识别）：保持页内浮层提示
         TelemetryService.sendTelemetryEvent('explorerPush.aborted', {
             reason: 'noFiles', ext: '', traceId: batchTraceId, costMs: String(Date.now() - batchStart),
         });
-        // 弹窗宿主：单目标且本身是案例格式文件时落到其案例编辑器页面内
+        // 弹窗宿主：单目标且本身是用例格式文件时落到其用例编辑器页面内
         const noFileHost = targets.length === 1 && detectFileType(targets[0].fsPath)
             ? targets[0].fsPath
             : undefined;
         await showModalInCasePage(noFileHost, 'warning', '无可推送文件',
-            '所选目录或文件中未找到可推送的测试案例文件（.csv / .yaml / .yml / .json）。\n\n请确认文件位于 测试任务/<任务文件夹>/测试案例/ 目录下。');
+            '所选目录或文件中未找到可推送的测试用例文件（.csv / .yaml / .yml / .json）。\n\n请确认文件位于 测试任务/<任务文件夹>/测试用例/ 目录下。');
         return;
     }
 
@@ -462,10 +462,10 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
 
     // ====================================================================
     //  单文件推送 — 与原「编辑器内推送」完全一致
-    //  仅当"真正的单选（targets.length === 1 且非文件夹）且恰好 1 个案例文件"时走此路径，
-    //  结果直接弹在案例编辑器页内。其余一律走下方批量流程：
-    //  多选（targets.length > 1）或含文件夹 target 即使只含 1 个案例文件也走批量，
-    //  以保证「选中数 > 1 / 含文件夹 一律弹汇总界面」——非案例文件并入灰色「已跳过」行。
+    //  仅当"真正的单选（targets.length === 1 且非文件夹）且恰好 1 个用例文件"时走此路径，
+    //  结果直接弹在用例编辑器页内。其余一律走下方批量流程：
+    //  多选（targets.length > 1）或含文件夹 target 即使只含 1 个用例文件也走批量，
+    //  以保证「选中数 > 1 / 含文件夹 一律弹汇总界面」——非用例文件并入灰色「已跳过」行。
     // ====================================================================
     if (totalFiles === 1 && !forceBatch) {
         TelemetryService.sendTelemetryEvent('explorerPush.start', {
@@ -476,8 +476,8 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
         const filePath = target.fsPath;
         const baseName = path.basename(filePath);
 
-        // 先打开案例文件（若未打开），确保拿到案例编辑器的 webview panel，
-        // 推送结果 / 错误直接在案例文件页面内弹窗（与编辑器内推送一致），
+        // 先打开用例文件（若未打开），确保拿到用例编辑器的 webview panel，
+        // 推送结果 / 错误直接在用例文件页面内弹窗（与编辑器内推送一致），
         // 避免退回 message.ts 的无面板降级（会单独开一个 standaloneModal 页面）。
         let panel: vscode.WebviewPanel | undefined = await openCaseFileInEditor(filePath, {
             waitReadyMs: 10000,
@@ -496,7 +496,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
             TelemetryService.sendTelemetryEvent('explorerPush.aborted', {
                 reason: 'dirNotQualified', ext: '', traceId: batchTraceId, costMs: String(Date.now() - batchStart),
             });
-            showPushErrorModal(panel, baseName, `文件不在合规目录下\n\n请将文件放入 测试任务/<任务文件夹>/测试案例/ 目录结构中。\n当前文件：${baseName}`);
+            showPushErrorModal(panel, baseName, `文件不在合规目录下\n\n请将文件放入 测试任务/<任务文件夹>/测试用例/ 目录结构中。\n当前文件：${baseName}`);
             return;
         }
 
@@ -578,7 +578,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
                 reason: 'parseError', ext: path.extname(filePath).toLowerCase(),
                 traceId: batchTraceId, costMs: String(Date.now() - batchStart),
             });
-            showPushErrorModal(panel, baseName, `文件解析失败\n\n${baseName} 无法解析为有效的测试案例数据。\n错误信息：${err.message || err}`);
+            showPushErrorModal(panel, baseName, `文件解析失败\n\n${baseName} 无法解析为有效的测试用例数据。\n错误信息：${err.message || err}`);
             return;
         }
         if (!rows || rows.length === 0) {
@@ -586,7 +586,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
                 reason: 'emptyFile', ext: path.extname(filePath).toLowerCase(),
                 traceId: batchTraceId, costMs: String(Date.now() - batchStart),
             });
-            showPushErrorModal(panel, baseName, `文件无数据\n\n${baseName} 中未检测到有效的测试案例数据，请检查文件内容。`);
+            showPushErrorModal(panel, baseName, `文件无数据\n\n${baseName} 中未检测到有效的测试用例数据，请检查文件内容。`);
             return;
         }
 
@@ -623,7 +623,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
                     showPushErrorModal(panel, baseName, '未绑定任务，无法推送。请在测试任务插件绑定后再试。');
                 },
                 onNoData: () => {
-                    showPushErrorModal(panel, baseName, `文件无数据\n\n${baseName} 中未检测到有效的测试案例数据，请检查文件内容。`);
+                    showPushErrorModal(panel, baseName, `文件无数据\n\n${baseName} 中未检测到有效的测试用例数据，请检查文件内容。`);
                 },
                 onPlaceholderTestcaseId: (failures) => {
                     showPushResult(panel, baseName, 0, failures, failures.length);
@@ -645,8 +645,8 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
                     showPushErrorModal(panel, baseName, errorMsg);
                 },
                 onWriteBackFailed: (errorMsg) => {
-                    showModal(panel, 'warning', '案例编号回写失败',
-                        `${baseName}\n\n后端推送已成功，但案例编号未能写回本地文件。请稍后手动刷新或重新打开文件。\n\n错误信息：${errorMsg}`);
+                    showModal(panel, 'warning', '用例编号回写失败',
+                        `${baseName}\n\n后端推送已成功，但用例编号未能写回本地文件。请稍后手动刷新或重新打开文件。\n\n错误信息：${errorMsg}`);
                 },
                 onComplete: ({ successCount, failures, total, skipped }) => {
                     showPushResult(panel, baseName, successCount, failures, total, undefined, skipped ?? 0);
@@ -767,7 +767,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
             warnRows: String(totalWarnRows),
             durationMs: String(preValidateCostMs),
         });
-        // 非案例跳过文件一并并入门控视图（灰色「已跳过」行），让用户在校验阶段即看到完整文件去向
+        // 非用例跳过文件一并并入门控视图（灰色「已跳过」行），让用户在校验阶段即看到完整文件去向
         const gateEntries: import('../utils/pushUI').ValidateGateFileEntry[] = [
             ...validateEntries,
             ...skippedNonCase.map(sk => ({
@@ -977,7 +977,7 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
 
     // 汇总埋点已发出，下面仅负责展示总结视图（不 await：done() 会等用户关闭面板才 resolve，
     // 不能让它阻塞主流程，否则埋点要等用户手动关面板才"算完成"）。点击文件回调内展示结果弹窗。
-    // 非案例跳过文件（不含 testcase_id）：构造标准 PushFileResult 并标记 nonCase，
+    // 非用例跳过文件（不含 testcase_id）：构造标准 PushFileResult 并标记 nonCase，
     // 复用批量汇总 machinery 的渲染/点击骨架，仅在 buildFileRow 中以灰色「已跳过」行区分（非错误）。
     const skippedResults: PushFileResult[] = skippedNonCase.map(sk => ({
         filePath: sk.uri.fsPath,
@@ -996,17 +996,17 @@ export async function handleFilePush(targets: vscode.Uri[], context: vscode.Exte
             ext: fileExt,
             hasError: result.error ? '1' : '0',
         });
-        // 非案例跳过条目：仅打开文件供查看，不弹推送结果
+        // 非用例跳过条目：仅打开文件供查看，不弹推送结果
         if (result.nonCase) {
             try {
                 await vscode.commands.executeCommand('vscode.openWith', uri, 'testcaseViewer.unifiedEditor');
             } catch (_) { /* ignore */ }
             return;
         }
-        // 结果页跳转：抑制「案例格式校验」弹窗——否则会先弹校验窗、关掉后才看到推送结果。
+        // 结果页跳转：抑制「用例格式校验」弹窗——否则会先弹校验窗、关掉后才看到推送结果。
         // 抑制生命周期由 openCaseFileInEditor 内部管理（waitReady 兑现后才解除，
         // 必晚于 resolveWebviewView 内的打开校验）；不影响用户之后从资源管理器正常打开同一文件。
-        // 优先打开案例文件页面并在其内弹结果；openCaseFileInEditor 超时未拿到 panel 时，
+        // 优先打开用例文件页面并在其内弹结果；openCaseFileInEditor 超时未拿到 panel 时，
         // 再轮询 BaseEditorProvider.panelMap 兜底，避免 showPushResult 退回独立 standaloneModal 页面。
         let panel = await openCaseFileInEditor(uri.fsPath, { suppressValidationPrompt: true, waitReadyMs: 10000, panelWaitMs: 10000 });
         if (!panel) {

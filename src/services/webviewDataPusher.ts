@@ -155,13 +155,13 @@ export class WebviewDataPusher {
         // 切回可见（reason='visible'）时被误关。
         // 判定「先前是否有」以会话缓存的 cachedTableData 表头为准：init / 首次解析时缓存为空，视为「先前无」。
         const hasNow = containsTestCaseId(result.tableData?.headers, result.sourceData, this.session.type);
-        // 是否为案例文件（含 testcase_id）——供 webview 端按"非案例文件"限制功能（隐藏推送/校验/删除等）。
+        // 是否为用例文件（含 testcase_id）——供 webview 端按"非用例文件"限制功能（隐藏推送/校验/删除等）。
         // 基于当前文件内容动态判定：用户手动插入 testcase_id 列并保存后，下一次 push 帧会更新为 true，功能随之放开。
         this.session.isCaseFile = hasNow;
         if (!hasNow) {
             const hadBefore = !!(oldData && containsTestCaseId(oldData.headers, undefined, this.session.type));
             if (hadBefore) {
-                this.log('⚠ 文件已不含 testcase_id（先前有、后被删除），关闭案例编辑器面板 | reason=', reason);
+                this.log('⚠ 文件已不含 testcase_id（先前有、后被删除），关闭用例编辑器面板 | reason=', reason);
                 TelemetryService.sendTelemetryEvent('editor.externalChange.lostTestCaseIdField', {
                     targetFile: path.basename(this.filePath),
                     fileFormat: this.session.type,

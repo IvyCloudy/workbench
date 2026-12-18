@@ -18,7 +18,7 @@
             <div class="xs-icon-btn">
                 <svg viewBox="0 0 16 16"><path d="M4 1h5.5L13 4.5v9a.5.5 0 01-.5.5h-8a.5.5 0 01-.5-.5V1.5A.5.5 0 014 1zm5 .5V4h2.5L9 1.5zM5 7h5v1H5V7zm0 2h5v1H5V9zm0 2h3v1H5v-1z"/></svg>
             </div>
-            <span class="xs-text-open-label">测试案例</span>
+            <span class="xs-text-open-label">测试用例</span>
         </div>
         <div class="xs-search">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#999" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -86,7 +86,7 @@
             </svg>
         </div>
         <button class="xs-btn xs-btn-p" id="pushBtn" disabled>推送</button>
-        <button class="xs-btn" id="validateBtn" title="校验案例格式（缺列 / 枚举非法 / 待补充 / 名称空 / 计划执行次数非法 等）">格式校验</button>
+        <button class="xs-btn" id="validateBtn" title="校验用例格式（缺列 / 枚举非法 / 待补充 / 名称空 / 计划执行次数非法 等）">格式校验</button>
         <button class="xs-btn" id="expandStepsBtn" title="将步骤展开为【步骤描述】+【预期结果】合并文本">展开步骤</button>
         <span style="flex:1"></span>
         <div class="xs-icon-btn" id="findBtn" title="查找">
@@ -135,7 +135,7 @@
     <div class="xs-toast" id="toast"></div>
     <!-- 通用模态框：由扩展端 showModal 消息触发，动态填充内容。
          内联样式与「独立 webview 模态框」(src/utils/messageExtras.ts baseModalCss_ +
-         message.ts buildStandaloneModalHtml) 逐项对齐，保证编辑器内删除与案例文件删除
+         message.ts buildStandaloneModalHtml) 逐项对齐，保证编辑器内删除与用例文件删除
          两条路径的弹窗视觉完全一致：
            --bd #e0e0e0 / header 12px 16px / body 20px 16px / footer 10px 16px / btn 6px 20px 13px -->
     <div class="xs-modal-overlay" id="xsInfoModal" style="--bd:#e0e0e0;display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:2000;align-items:center;justify-content:center">
@@ -195,7 +195,7 @@
         <div class="xs-modal-dialog xs-pr-dialog">
             <div class="xs-modal-header xs-pr-header" id="preValidateGateHeader">
                 <span class="xs-pr-icon" id="preValidateGateIcon"></span>
-                <span class="xs-modal-title" id="preValidateGateTitle">案例格式校验</span>
+                <span class="xs-modal-title" id="preValidateGateTitle">用例格式校验</span>
                 <button class="xs-modal-close" id="preValidateGateClose" title="关闭">✕</button>
             </div>
             <div class="xs-pr-summary" id="preValidateGateSummary"></div>
@@ -242,7 +242,7 @@
             </div>
         </div>
     </div>
-    <!-- F13 · 案例附件管理弹窗 -->
+    <!-- F13 · 用例附件管理弹窗 -->
     <div class="xs-modal-overlay" id="attachmentModal">
         <div class="xs-modal-dialog xs-attachment-dialog">
             <div class="xs-modal-header">

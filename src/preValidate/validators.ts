@@ -81,7 +81,7 @@ const PLACEHOLDER_VALIDATOR: RowValidator = {
         if (tsId.toUpperCase() === 'TESTCASE_ID') {
             return {
                 tsId,
-                reason: 'testcase_id 为占位值 TESTCASE_ID，请调整为符合条件的案例 ID',
+                reason: 'testcase_id 为占位值 TESTCASE_ID，请调整为符合条件的用例 ID',
             };
         }
         return null;
@@ -96,14 +96,14 @@ const EMPTY_VALIDATOR: RowValidator = {
         if (tsId === '') {
             return {
                 tsId: '',
-                reason: 'testcase_id 不能为空，请填写案例ID',
+                reason: 'testcase_id 不能为空，请填写用例ID',
             };
         }
         return null;
     },
 };
 
-/** 案例唯一标识（testcase_id）合法格式：标准 UUID，或 TC/MA 前缀 + 32 位 uuid.hex */
+/** 用例唯一标识（testcase_id）合法格式：标准 UUID，或 TC/MA 前缀 + 32 位 uuid.hex */
 const TESTCASE_ID_PATTERN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(TC|MA)[0-9a-f]{32})$/i;
 
 /**
@@ -123,7 +123,7 @@ export function isTestcaseIdValid(tsId: string): boolean {
     );
 }
 
-/** 内置校验：testcase_id 值必须符合案例唯一标识规范（UUID / TC+uuid.hex / MA+uuid.hex / testagent / testflow / MBT+32位小写字母数字） */
+/** 内置校验：testcase_id 值必须符合用例唯一标识规范（UUID / TC+uuid.hex / MA+uuid.hex / testagent / testflow / MBT+32位小写字母数字） */
 const FORMAT_VALIDATOR: RowValidator = {
     kind: 'invalidFormat',
     severity: 'error',
@@ -131,7 +131,7 @@ const FORMAT_VALIDATOR: RowValidator = {
         if (!isTestcaseIdValid(tsId)) {
             return {
                 tsId,
-                reason: 'testcase_id的值不符合案例唯一标识规范',
+                reason: 'testcase_id的值不符合用例唯一标识规范',
             };
         }
         return null;
@@ -139,9 +139,9 @@ const FORMAT_VALIDATOR: RowValidator = {
 };
 
 // -----------------------------------------------------------------------------
-// 「待补充」字面量软拦截（B1 —— 案例内容未写完的最高优先级校验）
+// 「待补充」字面量软拦截（B1 —— 用例内容未写完的最高优先级校验）
 // -----------------------------------------------------------------------------
-// 需求：《案例推送前置校验-待补充拦截需求文档》2.3.1 / 2.3.2 / 2.4.2
+// 需求：《用例推送前置校验-待补充拦截需求文档》2.3.1 / 2.3.2 / 2.4.2
 //   - 采用"极简子串命中"规则：字段值中只要出现"待补充"三字（不要求前后带「」），
 //     即视为命中；不做语义判断，仅做字符串包含判定；
 //   - 命中即视为"未写完"，属质量类软拦截：进入 failures 参与弹窗/高亮展示，
@@ -149,7 +149,7 @@ const FORMAT_VALIDATOR: RowValidator = {
 //   - 后端接口无法拦截该字面量（对后端而言是合法字符串），因此本校验优先级最高。
 //
 // 兼容双键名场景：YAML 用英文键（name/description/preconditions/steps.*），
-// CSV 用中文列名（名称/案例描述/前置条件/步骤描述/预期结果）。stepPreValidate 阶段
+// CSV 用中文列名（名称/用例描述/前置条件/步骤描述/预期结果）。stepPreValidate 阶段
 // 早于 normalizePushData，所以 row 保持源文件的原始键名，validator 需两套键名都扫。
 // -----------------------------------------------------------------------------
 
@@ -164,7 +164,7 @@ const TODO_PLACEHOLDER_LITERAL = '待补充';
  *     以便对"未知形态"数据也能扫到「待补充」。
  *   · 但 scanTodoPlaceholderFields 内的 CHECKS 已**穷举列出**所有关心的字段路径
  *     （steps[i].operation/data/ui_expected/api_expected/db_expected、
- *      preconditions[i]、description/案例描述、以及 CSV 列 步骤描述/预期结果/前置条件），
+ *      preconditions[i]、description/用例描述、以及 CSV 列 步骤描述/预期结果/前置条件），
  *     每个字段都是 string 或 string[] 类型，永远不会走到"深度递归"分支。
  *   · 保留递归反而会在 steps[i] 对象中把 testcase_id/pre/post/remark 等无关字段
  *     全遍历一遍——大文件（1 万行 × 20 步 × 8 key）会产生 160w+ 次冗余 indexOf。
@@ -274,16 +274,16 @@ function scanTodoPlaceholderFields(row: RowLike): { hitLabels: string[]; primary
             },
             field: 'preCondition',
         },
-        // 案例描述
+        // 用例描述
         {
-            label: '案例描述',
-            locate: r => (containsTodoPlaceholder((r as any)['description']) || containsTodoPlaceholder((r as any)['案例描述'])) ? [{ label: '' }] : [],
+            label: '用例描述',
+            locate: r => (containsTodoPlaceholder((r as any)['description']) || containsTodoPlaceholder((r as any)['用例描述'])) ? [{ label: '' }] : [],
             field: 'testCaseDes',
         },
     ];
     // 说明（2026-09-19 需求变更）：
-    //   · 案例名称改走 NAME_EMPTY_VALIDATOR（error 级 · 非空校验），不再纳入本扫描；
-    //   · 案例标签（tags）不再进行任何校验（需求确认移除 D6）。
+    //   · 用例名称改走 NAME_EMPTY_VALIDATOR（error 级 · 非空校验），不再纳入本扫描；
+    //   · 用例标签（tags）不再进行任何校验（需求确认移除 D6）。
     const hitLabels: string[] = [];
     const hitCells: TodoHitCell[] = [];
     let primaryField: PushInterfaceField | undefined;
@@ -323,28 +323,28 @@ const TODO_PLACEHOLDER_VALIDATOR: RowValidator = {
         return {
             tsId,
             // 文案精简（2026-09-19）：去掉"；请完善后再推送"尾巴，行为指引已由弹窗组头/该轻拦截行为本身传达。
-            reason: `案例内容含「待补充」，命中字段：${hitLabels.join('、')}`,
+            reason: `用例内容含「待补充」，命中字段：${hitLabels.join('、')}`,
             field: primaryField,
         };
     },
     checkMulti(row, tsId) {
         const { hitLabels, hitCells } = scanTodoPlaceholderFields(row);
         if (hitLabels.length === 0 || hitCells.length === 0) return [];
-        const reason = `案例内容含「待补充」，命中字段：${hitLabels.join('、')}`;
+        const reason = `用例内容含「待补充」，命中字段：${hitLabels.join('、')}`;
         // B5 · 字段级独立 reason：为每个 hit 生成"只讲自身位置"的 singleReason，
         //   供前端 hover 单元格时只显示该单元格自己的问题（而非行级合并 reason）。
-        //   语义：无子路径 label → "案例内容含「待补充」（案例描述）"；
-        //         有子路径 label → "案例内容含「待补充」（第 1 步·步骤名称）"。
+        //   语义：无子路径 label → "用例内容含「待补充」（用例描述）"；
+        //         有子路径 label → "用例内容含「待补充」（第 1 步·步骤名称）"。
         return hitCells.map(cell => {
-            // 字段中文标签：与 CSV 现网列名严格对齐（步骤描述 / 预期结果 / 前置条件 / 案例描述），
-            //   避免 hover 提示与用户在文件中看到的列名不一致；testCaseName 保留业务术语「案例名称」，
-            //   与 NAME_EMPTY_VALIDATOR reason"案例名称未填写"及产品语境一致。
+            // 字段中文标签：与 CSV 现网列名严格对齐（步骤描述 / 预期结果 / 前置条件 / 用例描述），
+            //   避免 hover 提示与用户在文件中看到的列名不一致；testCaseName 保留业务术语「用例名称」，
+            //   与 NAME_EMPTY_VALIDATOR reason"用例名称未填写"及产品语境一致。
             const fieldLabel = ({
                 description: '步骤描述',
                 expected: '预期结果',
                 preCondition: '前置条件',
-                testCaseDes: '案例描述',
-                testCaseName: '案例名称',
+                testCaseDes: '用例描述',
+                testCaseName: '用例名称',
             } as Record<string, string>)[cell.field] || cell.field;
             const posLabel = cell.label && cell.label !== '' ? `${fieldLabel}·${cell.label}` : fieldLabel;
             return {
@@ -353,16 +353,16 @@ const TODO_PLACEHOLDER_VALIDATOR: RowValidator = {
                 field: cell.field,
                 stepIdx: cell.stepIdx,
                 subField: cell.subField,
-                singleReason: `案例内容含「待补充」（${posLabel}）`,
+                singleReason: `用例内容含「待补充」（${posLabel}）`,
             } as any;
         });
     },
 };
 
 // -----------------------------------------------------------------------------
-// 案例名称非空校验（D4 · 2026-09-19 error 级硬拦截）
+// 用例名称非空校验（D4 · 2026-09-19 error 级硬拦截）
 // -----------------------------------------------------------------------------
-// 需求变更：案例名称（name / 「名称」）由"文本『待补充』匹配"升级为"非空校验"，
+// 需求变更：用例名称（name / 「名称」）由"文本『待补充』匹配"升级为"非空校验"，
 // 属推送必备条件之一（空名称将导致 TMS 拒绝）。
 //   · 兼容策略（对齐 ENUM_VALIDATOR）：字段完全缺省（YAML 键 & CSV 列都 undefined）
 //     → 跳过校验，避免误伤未使用该字段的旧模板；
@@ -382,14 +382,14 @@ const NAME_EMPTY_VALIDATOR: RowValidator = {
         return {
             tsId,
             // 文案精简（2026-09-19）：去掉"，将导致推送校验失败：请补充后再推送"尾巴，保留事实描述即可。
-            reason: '案例名称未填写',
+            reason: '用例名称未填写',
             field: 'testCaseName',
         };
     },
 };
 
 // -----------------------------------------------------------------------------
-// 案例路径非空校验（error 级硬拦截）
+// 用例路径非空校验（error 级硬拦截）
 // -----------------------------------------------------------------------------
 // 与 NAME_EMPTY_VALIDATOR 对称：路径是推送必备字段（空路径无法确定归属的测试要点）。
 //   · 字段完全缺省（YAML `path` 与 CSV「路径」列都 undefined）→ 跳过校验，避免误伤旧模板；
@@ -448,17 +448,17 @@ export const DEFAULT_VALIDATORS: RowValidator[] = [
     EMPTY_VALIDATOR,
     FORMAT_VALIDATOR,
     ...B2_ERROR_VALIDATORS,       // B2：枚举取值 + 计划执行次数类型（error 级）
-    NAME_EMPTY_VALIDATOR,         // D4：案例名称非空（error 级）
-    PATH_EMPTY_VALIDATOR,         // 案例路径非空（error 级，逐行标红 path 单元格）
+    NAME_EMPTY_VALIDATOR,         // D4：用例名称非空（error 级）
+    PATH_EMPTY_VALIDATOR,         // 用例路径非空（error 级，逐行标红 path 单元格）
     ATTACHMENT_VALIDATOR,         // F13：附件记录完整性（error 级，标红 附件 列）
     TODO_PLACEHOLDER_VALIDATOR,   // B1：「待补充」字面量（warn 级，排在末尾）
 ];
 
 // -----------------------------------------------------------------------------
-// D5 · 案例唯一性：同文件内 (name, path) 组合重复校验（2026-09-19 新增 · error 级硬拦截）
+// D5 · 用例唯一性：同文件内 (name, path) 组合重复校验（2026-09-19 新增 · error 级硬拦截）
 // -----------------------------------------------------------------------------
-// 需求：同一份案例文件中，若两条案例的 (案例名称, 案例路径) 完全相同，则均视为
-// 重复案例，均标记为 error，只标红 `name`/`名称` 单元格；`path`/「路径」列不标红。
+// 需求：同一份用例文件中，若两条用例的 (用例名称, 用例路径) 完全相同，则均视为
+// 重复用例，均标记为 error，只标红 `name`/`名称` 单元格；`path`/「路径」列不标红。
 //
 // 与其它 validator 的差异：本校验属于"跨行聚合"，无法在 RowValidator 单行签名内
 // 完成，因此提取为独立的 batch 扫描函数，在 runValidators 主循环外先算出"重复行集"，
@@ -547,7 +547,7 @@ function scanDuplicateTsIdRows(rows: RowLike[]): Set<number> {
  *
  * 变更（2026-09-19，需求方案 B）：invalidFormat 不再纳入硬 break —
  * 用户诉求为"打开文件即能一次性看见所有问题（枚举非法 / 待补充 / 名称空 …）"，
- * 而非"先修 testcase_id、再回来看其它问题"的两轮体验；测试案例中 400 行 uuid 格式
+ * 而非"先修 testcase_id、再回来看其它问题"的两轮体验；测试用例中 400 行 uuid 格式
  * 全部非法却导致「待补充」被吞掉的场景即由此产生，改后同一行会同时暴露 tsId 格式
  * 与其它字段级问题，用户可一次性修完。
  */
@@ -649,14 +649,14 @@ export function runValidators(
             }
         }
 
-        // D5 · 案例唯一性 failure 注入：本行命中"重复 (name, path)"组时，追加一条 error 级 failure。
+        // D5 · 用例唯一性 failure 注入：本行命中"重复 (name, path)"组时，追加一条 error 级 failure。
         //   与其它 validator 相同：走 field='testCaseName' 精确定位 → 前端仅红 name/名称 列。
         //   若 tsId 层已硬拦截（empty/placeholder），本轮已 break 退出上面 for v，
         //   此处仍走独立分支：即使 tsId 是伪 ID，重复也应展现（用户可通过复制"文件路径+行号"定位）。
         if (duplicateRowSet.has(i)) {
             const rowIndex = resolveRowIndex(i);
             const nameVal = _readNameFieldRaw(rec);
-            const reasonText = `重复案例名称：同文件内已存在相同 (名称, 路径) 的案例「${nameVal}」`;
+            const reasonText = `重复用例名称：同文件内已存在相同 (名称, 路径) 的用例「${nameVal}」`;
             const item: PushFailureItem = {
                 tsId: tsId === '' ? `__EMPTY_TSID_ROW_${rowIndex}__` : tsId,
                 reason: reasonText,
@@ -672,7 +672,7 @@ export function runValidators(
         // D6 · 合法 testcase_id 重复：error 级硬拦截，字段定位到 testcase_id（sourceId）列。
         if (duplicateTsIdRowSet.has(i)) {
             const rowIndex = resolveRowIndex(i);
-            const reasonText = `重复的案例唯一标识：同文件内已存在相同 testcase_id「${tsId}」`;
+            const reasonText = `重复的用例唯一标识：同文件内已存在相同 testcase_id「${tsId}」`;
             const item: PushFailureItem = {
                 tsId,
                 reason: reasonText,

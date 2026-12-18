@@ -54,13 +54,13 @@ function writeYaml(dir: string, name: string, content: string): string {
 }
 
 const YAML = `- testcase_id: TC001
-  name: 案例1
+  name: 用例1
 - testcase_id: TC002
-  name: 案例2
+  name: 用例2
 - testcase_id: TC003
-  name: 案例3
+  name: 用例3
 - testcase_id: TC004
-  name: 案例4
+  name: 用例4
 `;
 
 describe('syncDeletedRows · type 分档', () => {
@@ -78,7 +78,7 @@ describe('syncDeletedRows · type 分档', () => {
         try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
     });
 
-    it('MBT 案例：删除请求 sourceIds 去 MBT 前缀，响应按去前缀回显仍能对齐本地 tsId', async () => {
+    it('MBT 用例：删除请求 sourceIds 去 MBT 前缀，响应按去前缀回显仍能对齐本地 tsId', async () => {
         const mbtId = 'MBT58a41215a4be69bb3ca921687afa02f6';
         const bareId = mbtId.slice(3);
         mockDeleteTestCase.mockResolvedValue({
@@ -103,7 +103,7 @@ describe('syncDeletedRows · type 分档', () => {
             errorMsg: '',
             body: [
                 { sourceId: 'TC001', type: '1' }, // 删除成功
-                { sourceId: 'TC002', type: '2', data: '无效的案例类型' }, // 失败，data 为失败原因
+                { sourceId: 'TC002', type: '2', data: '无效的用例类型' }, // 失败，data 为失败原因
                 { sourceId: 'TC003', type: '3' }, // sourceId 不存在，仍算成功
                 { sourceId: 'TC004', type: '1' }, // 删除成功
             ],
@@ -116,7 +116,7 @@ describe('syncDeletedRows · type 分档', () => {
         // 失败仅 type=2
         expect(res.failed.map(f => f.tsId)).toEqual(['TC002']);
         // 失败原因取接口返回的 data 值
-        expect(res.failed[0].reason).toBe('无效的案例类型');
+        expect(res.failed[0].reason).toBe('无效的用例类型');
         // 汇总分档
         expect(res.deletedSuccess.sort()).toEqual(['TC001', 'TC004']);
         expect(res.deletedSourceMissing).toEqual(['TC003']);

@@ -71,7 +71,7 @@ async function openWithPluginEditor(fileUri: vscode.Uri, _originalFileName: stri
 }
 
 /**
- * 资源管理器右键「新增测试案例」入口
+ * 资源管理器右键「新增测试用例」入口
  */
 export async function handleCreateNewTestCase(
     targets: vscode.Uri[],
@@ -90,13 +90,13 @@ export async function handleCreateNewTestCase(
     }
 
     // 严格的层级合规校验：复用 FileTypeChecker.isQualifiedFile（锚定工作区根的
-    // 测试任务/<任务>/测试案例/ 三元组），避免历史 includes('测试案例') 的字符串匹配
-    // 把嵌套错位路径（如 测试任务/测试任务/<任务>/测试案例/）误判为合格。
+    // 测试任务/<任务>/测试用例/ 三元组），避免历史 includes('测试用例') 的字符串匹配
+    // 把嵌套错位路径（如 测试任务/测试任务/<任务>/测试用例/）误判为合格。
     // 构造探测 Uri：拼一个尚不存在的 .csv 假名喂给校验器，仅参与路径层级判断，不落盘。
     const probeUri = vscode.Uri.file(path.join(baseDir, '__probe__.csv'));
     const probe = FileTypeChecker.isQualifiedFile(probeUri);
     if (!probe.qualified) {
-        showToast(undefined, 'warning', '只能在 测试任务/<任务文件夹>/测试案例/ 目录（或其子目录）下创建新测试案例');
+        showToast(undefined, 'warning', '只能在 测试任务/<任务文件夹>/测试用例/ 目录（或其子目录）下创建新测试用例');
         TelemetryService.sendTelemetryEvent('createNewTestCase.aborted', { reason: 'dirNotQualified' });
         return;
     }
@@ -107,20 +107,20 @@ export async function handleCreateNewTestCase(
     } else {
         const fileTypePick = await vscode.window.showQuickPick(
             [
-                { label: '$(file) CSV (.csv)', description: '表格格式，推荐用于结构化案例', extension: '.csv' },
+                { label: '$(file) CSV (.csv)', description: '表格格式，推荐用于结构化用例', extension: '.csv' },
                 { label: '$(file) YAML (.yaml)', description: '层次化格式，适合复杂步骤描述', extension: '.yaml' },
             ],
-            { placeHolder: '请选择测试案例文件格式', ignoreFocusOut: true }
+            { placeHolder: '请选择测试用例文件格式', ignoreFocusOut: true }
         );
         if (!fileTypePick) return;
         chosenExt = fileTypePick.extension;
     }
 
-    let defaultFileName = `未命名测试案例${chosenExt}`;
+    let defaultFileName = `未命名测试用例${chosenExt}`;
     let defaultFilePath = path.join(baseDir, defaultFileName);
     let counter = 1;
     while (fs.existsSync(defaultFilePath)) {
-        defaultFileName = `未命名测试案例${counter}${chosenExt}`;
+        defaultFileName = `未命名测试用例${counter}${chosenExt}`;
         defaultFilePath = path.join(baseDir, defaultFileName);
         counter++;
     }
@@ -149,7 +149,7 @@ export async function handleCreateNewTestCase(
             (fp) => markAsCreatedByCommand(fp),
         );
     } catch (err: any) {
-        showToast(undefined, 'error', `创建测试案例失败: ${err.message || err}`);
+        showToast(undefined, 'error', `创建测试用例失败: ${err.message || err}`);
         TelemetryService.sendTelemetryErrorEvent('createNewTestCase.error', telemetryErrProps(err));
     }
 }

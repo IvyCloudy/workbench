@@ -28,7 +28,7 @@ describe('checkYamlParseable', () => {
         expect(checkYamlParseable(yaml).ok).toBe(true);
     });
 
-    it('顶层数组多条案例 → 可解析', () => {
+    it('顶层数组多条用例 → 可解析', () => {
         const yaml = '- name: a\n  desc: x\n- name: b\n  desc: y\n';
         expect(checkYamlParseable(yaml).ok).toBe(true);
     });

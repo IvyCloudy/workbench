@@ -56,7 +56,7 @@ export function stampRowIndex(rows: RowLike[], resolveRowIndex: (i: number) => n
  *
  * 独立于 runValidators（行级）之外，因为"文件级列缺失"无法通过逐行 validator 承载：
  *   - CSV 需要 headers（sourceData 为 null）；
- *   - YAML/JSON 需要"全文件所有案例聚合"判定，逐行 validator 拿不到整体视图。
+ *   - YAML/JSON 需要"全文件所有用例聚合"判定，逐行 validator 拿不到整体视图。
  *
  * 策略：
  *   - 由 stepPreValidate 顶部调用一次 parser.parse（异步），检测缺失清单；
@@ -142,14 +142,14 @@ export async function stepPreValidate(ctx: PushContext, rows: RowLike[]): Promis
     const planExecNumFailures = failuresByKind['planExecNumInvalid'] || [];
     const nameEmptyFailures = failuresByKind['nameEmpty'] || [];
     const pathEmptyFailures = failuresByKind['pathEmpty'] || [];
-    // D5 · 案例唯一性（name+path 同文件内重复）：error 级，与 nameEmpty 同层
+    // D5 · 用例唯一性（name+path 同文件内重复）：error 级，与 nameEmpty 同层
     const duplicateNameFailures = failuresByKind['duplicateName'] || [];
     // D6 · 同文件合法 testcase_id 重复：error 级，需与 name+path 重复一样持久化字段级高亮
     const duplicateTsIdFailures = failuresByKind['duplicateTsId'] || [];
     // F13 · 附件记录非法：error 级，需持久化字段级高亮到「附件」列
     const attachmentFailures = failuresByKind['attachmentInvalid'] || [];
     const todoFailures = failuresByKind['todoPlaceholder'] || [];
-    // 案例路径合法性校验：空路径由 PATH_EMPTY_VALIDATOR 逐行拦截，这里只判定非空 path。
+    // 用例路径合法性校验：空路径由 PATH_EMPTY_VALIDATOR 逐行拦截，这里只判定非空 path。
     // 行数据与行号映射复用 runValidators 的同一份，命中行并入 droppedIndex。
     let pathFailures: PushFailureItem[] = [];
     try {
@@ -157,7 +157,7 @@ export async function stepPreValidate(ctx: PushContext, rows: RowLike[]): Promis
             ctx.opts.filePath, rows, ctx.opts.resolveRowIndex, droppedIndex,
         );
     } catch (e: any) {
-        console.warn(`[推送][${ctx.traceId}] 案例路径校验异常，跳过:`, e?.message || e);
+        console.warn(`[推送][${ctx.traceId}] 用例路径校验异常，跳过:`, e?.message || e);
     }
     // 与其它校验结果一样归入对应 kind，由 PRE_VALIDATE_KIND_ORDER 统一排序
     failuresByKind['pathInvalid'] = pathFailures;
@@ -209,7 +209,7 @@ export async function stepPreValidate(ctx: PushContext, rows: RowLike[]): Promis
             columns: collectFailureColumns(nameEmptyFailures),
         });
     }
-    // D5 · 重复案例名称命中埋点（error 级，属内容层硬拦截 → 同族命名）
+    // D5 · 重复用例名称命中埋点（error 级，属内容层硬拦截 → 同族命名）
     if (duplicateNameFailures.length > 0) {
         TelemetryService.sendTelemetryEvent(`${ctx.telemetryPrefix}.duplicateNameSkipped`, {
             ...baseTelemetryProps(ctx),

@@ -3,7 +3,7 @@
  * -----------------------------------------------------------------------------
  * 语义：
  *   1. 由扩展端在 stepPreValidate 之后、行剔除之前 postMessage 触发；
- *   2. 按行分组渲染 —— 一张卡片 = 一行案例，卡片内混排该行**所有**问题
+ *   2. 按行分组渲染 —— 一张卡片 = 一行用例，卡片内混排该行**所有**问题
  *      （error 在前、warn 在后），避免"一行拆多行"或"漏掉次要问题"；
  *   3. Q2=A：只要存在任一 error，仅显示「关闭」按钮，禁止继续；
  *   4. Q1=A：全部 warn 时，显示「取消」+「忽略并继续」两个按钮；
@@ -126,7 +126,7 @@ function _pvgRenderReason(f, seq, kind) {
 }
 
 /**
- * 文件级伪 tsId：这类问题不属于任何案例行，不计入「影响行数」，组头也不显示
+ * 文件级伪 tsId：这类问题不属于任何用例行，不计入「影响行数」，组头也不显示
  * "testcase_id 前8位"，避免误导用户以为某一行有问题。
  *   · PVG_FILE_LEVEL_TSID → 缺必备列/字段
  */
@@ -141,7 +141,7 @@ function _pvgIsFileLevelTsId(tsId) {
  * 渲染一组（同一行/同一 tsId 的多条问题）。
  *   · 组头：行号/tsId + 徽章（🚫 error / ⚠ warn），点击行号可跳转；
  *   · 组头右侧：分类计数「阻断 X · 提醒 Y」（与顶部 summary 口径一致），
- *     去掉了此前的 📋 复制案例 ID 图标（用户反馈可读性优先，不再摆放次要操作）；
+ *     去掉了此前的 📋 复制用例 ID 图标（用户反馈可读性优先，不再摆放次要操作）；
  *   · 组体：先 error 后 warn，条目连续编号 1..N。
  */
 function _pvgRenderGroup(group, groupIndex, fileName) {
@@ -179,7 +179,7 @@ function _pvgRenderGroup(group, groupIndex, fileName) {
     //     - 同时含 error + warn：显示「阻断 E · 提醒 W」
     //     - 仅 error：显示「阻断 E」
     //     - 仅 warn ：显示「提醒 W」
-    //   之前使用的📋复制案例 ID 按钮已按需求移除（多数用户不需要复制 tsId，
+    //   之前使用的📋复制用例 ID 按钮已按需求移除（多数用户不需要复制 tsId，
     //   反而占用视觉空间；如需复制可通过行号点击跳转后在编辑器内查看）。
     var _countParts = [];
     if (errs.length > 0) _countParts.push('阻断 <span class="xs-pr-num is-failed">' + errs.length + '</span>');
@@ -249,7 +249,7 @@ function showPreValidateGateModal(payload) {
     var fileLevelItemCount = 0; // 文件级问题条数（缺必备列/字段，单独标注）
     var fileLevelHasError = false; // 文件级问题是否含 error（决定"阻断"标注）
     for (var gi = 0; gi < groups.length; gi++) {
-        // 文件级问题（伪 tsId，见 _pvgIsFileLevelTsId）不属于任何案例行：
+        // 文件级问题（伪 tsId，见 _pvgIsFileLevelTsId）不属于任何用例行：
         // 不计入"影响行数 / 阻断行数 / 仅提醒行数"，但其条数单独统计，在概要区以
         // "文件级问题 N 项（阻断）"标注，保留阻断语义且不混入行数口径。
         if (_pvgIsFileLevelTsId(groups[gi].tsId)) {
@@ -277,13 +277,13 @@ function showPreValidateGateModal(payload) {
     if (iconEl) iconEl.textContent = hasError ? '🚫' : '⚠';
     if (titleEl) {
         var fn = p.fileName ? ('：' + p.fileName) : '';
-        // 2026-09-19（P4）标题统一为「案例格式校验」——覆盖
+        // 2026-09-19（P4）标题统一为「用例格式校验」——覆盖
         //   · 打开文件时（编辑期弹窗）
         //   · 推送前置拦截（stepPreValidate）
         //   · 批量推送总结点入后（P3 复用 05g）
         // 后缀根据严重级给出状态提示，帮助用户第一眼判断是否可继续。
         var titleSuffix = hasError ? '（阻断）' : '（提醒）';
-        titleEl.textContent = '案例格式校验' + titleSuffix + fn;
+        titleEl.textContent = '用例格式校验' + titleSuffix + fn;
     }
 
     // 概要区：既展示"影响行数"（更贴用户心智：多少行需要处理），
@@ -296,7 +296,7 @@ function showPreValidateGateModal(payload) {
         if (warnOnlyRowCount > 0) {
             htmlS += '<span class="xs-pr-summary-item">仅提醒 <span class="xs-pr-num is-warn">' + warnOnlyRowCount + '</span> 行</span>';
         }
-        // 文件级问题（缺必备列/字段）单独标注：不属于任何案例行，不计入"影响行数"，
+        // 文件级问题（缺必备列/字段）单独标注：不属于任何用例行，不计入"影响行数"，
         // 但本身具阻断性，单列体现其"整份文件阻断"的语义，不丢阻断信息。
         if (fileLevelItemCount > 0) {
             htmlS += '<span class="xs-pr-summary-item">文件级问题 <span class="xs-pr-num is-failed">' + fileLevelItemCount + '</span> 项'
@@ -344,7 +344,7 @@ function showPreValidateGateModal(payload) {
             });
         }
 
-        // 卡片右上角复制案例 ID 图标（📋）已按需求移除，此处不再需要绑定点击事件；
+        // 卡片右上角复制用例 ID 图标（📋）已按需求移除，此处不再需要绑定点击事件；
         // _pvgCopyToClipboard / _pvgFallbackCopy 保留在下方，供其它入口（若将来需要）复用。
     }
 

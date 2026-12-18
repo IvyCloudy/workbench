@@ -21,7 +21,7 @@ export async function handleClearHighlight(uri?: vscode.Uri): Promise<void> {
 
     const targetUri = uri || getActiveFileUri();
     if (!targetUri) {
-        vscode.window.showInformationMessage('请先打开或选中一个测试案例文件');
+        vscode.window.showInformationMessage('请先打开或选中一个测试用例文件');
         return;
     }
 
@@ -30,7 +30,7 @@ export async function handleClearHighlight(uri?: vscode.Uri): Promise<void> {
 
     try {
         // 统一清理全部追踪态存储（含高亮、失败标记、快照、删除行、标记、绑定）；
-        // 与「通过要点删除清空案例文件」「文件系统删除案例文件」共用同一清理清单。
+        // 与「通过要点删除清空用例文件」「文件系统删除用例文件」共用同一清理清单。
         await cleanupCaseFileTraces(fp);
 
         // 通知前端刷新，清除内存中的高亮状态

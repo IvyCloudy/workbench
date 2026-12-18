@@ -34,7 +34,7 @@ describe('deleteCaseFileRecoverable · 可恢复删除（F4：复用回收站）
 
         const res = await deleteCaseFileRecoverable(fp);
 
-        // 复用了 VS Code 原生 Move to Trash（与"资源管理器直接删除案例文件"一致）
+        // 复用了 VS Code 原生 Move to Trash（与"资源管理器直接删除用例文件"一致）
         expect(vscode.workspace.fs.delete).toHaveBeenCalledTimes(1);
         const [uriArg, optsArg] = (vscode.workspace.fs.delete as any).mock.calls[0];
         expect(uriArg.fsPath).toBe(fp);

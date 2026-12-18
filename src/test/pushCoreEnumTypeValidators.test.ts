@@ -1,7 +1,7 @@
 /**
  * pushCore.enumTypeValidators.test.ts —— B2 枚举/类型校验器专项单测
  * ----------------------------------------------------------------------------
- * 需求：《案例推送前置校验-待补充拦截需求文档》2.3.3 / 2.3.4 / 2.4.2 / 验收要点 2、6、8
+ * 需求：《用例推送前置校验-待补充拦截需求文档》2.3.3 / 2.3.4 / 2.4.2 / 验收要点 2、6、8
  *
  * 覆盖点：
  *   1) ENUM_VALIDATOR：4 类枚举字段（type / test_type / priority / key_flag）
@@ -79,7 +79,7 @@ describe('B2 枚举字段校验（ENUM_VALIDATOR · error）', () => {
         );
         expect(hit).not.toBeNull();
         expect(hit!.field).toBe('type');
-        expect(hit!.reason).toContain('案例类型="错误取值"');
+        expect(hit!.reason).toContain('用例类型="错误取值"');
         // reason 中应体现合法取值集合，便于用户修正
         TYPE_VALUES.forEach(v => expect(hit!.reason).toContain(v));
     });
@@ -92,7 +92,7 @@ describe('B2 枚举字段校验（ENUM_VALIDATOR · error）', () => {
         );
         expect(hit).not.toBeNull();
         expect(hit!.field).toBe('type');
-        expect(hit!.reason).toContain('案例类型=空');
+        expect(hit!.reason).toContain('用例类型=空');
     });
 
     it('字段完全缺省（key 都不存在）→ 跳过校验（兼容旧文件）', () => {
@@ -108,14 +108,14 @@ describe('B2 枚举字段校验（ENUM_VALIDATOR · error）', () => {
         expect(hit!.field).toBe('priority');
         expect(hit!.reason).toContain('优先级="urgent"');
         // 不应误报其他缺省字段
-        expect(hit!.reason).not.toContain('案例类型');
+        expect(hit!.reason).not.toContain('用例类型');
         expect(hit!.reason).not.toContain('执行方式');
-        expect(hit!.reason).not.toContain('关键案例');
+        expect(hit!.reason).not.toContain('关键用例');
     });
 
-    it('CSV 中文列名（「案例类型」/「执行方式」/「优先级」/「关键案例」）也被识别', () => {
+    it('CSV 中文列名（「用例类型」/「执行方式」/「优先级」/「关键用例」）也被识别', () => {
         const hit = ENUM_VALIDATOR.check(
-            { '案例类型': '功能点类', '执行方式': '手工', '优先级': '中', '关键案例': '是' } as any,
+            { '用例类型': '功能点类', '执行方式': '手工', '优先级': '中', '关键用例': '是' } as any,
             VALID_TSID_1,
         );
         expect(hit).toBeNull(); // 全合法 → 不命中
@@ -137,10 +137,10 @@ describe('B2 枚举字段校验（ENUM_VALIDATOR · error）', () => {
             VALID_TSID_1,
         );
         expect(hit).not.toBeNull();
-        expect(hit!.reason).toContain('案例类型');
+        expect(hit!.reason).toContain('用例类型');
         expect(hit!.reason).toContain('执行方式');
         expect(hit!.reason).toContain('优先级');
-        expect(hit!.reason).toContain('关键案例');
+        expect(hit!.reason).toContain('关键用例');
         // primaryField 取第一个命中字段（type → 'type'）
         expect(hit!.field).toBe('type');
     });
@@ -155,7 +155,7 @@ describe('B2 枚举字段校验（ENUM_VALIDATOR · error）', () => {
     });
 });
 
-describe('B2 关键案例（key_flag）—— 合法取值仅「是/否」（配置驱动）', () => {
+describe('B2 关键用例（key_flag）—— 合法取值仅「是/否」（配置驱动）', () => {
     it.each(KEY_FLAG_VALUES.map(v => [v]))('key_flag="%s" → 合法', (val) => {
         const hit = ENUM_VALIDATOR.check({ key_flag: val } as any, VALID_TSID_1);
         expect(hit).toBeNull();
@@ -245,7 +245,7 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
 
     it('runValidators：同行 type + test_type 均非法 → 汇总为 1 条 failure，hits 覆盖两字段（前端多列并列标红）', () => {
         // 2026-09-19 修复回归：此前 ENUM_VALIDATOR 仅取 primaryField='type'，
-        // 导致前端只有「案例类型」列标红、「执行方式」列被吞。
+        // 导致前端只有「用例类型」列标红、「执行方式」列被吞。
         // checkMulti 覆盖后：failure.hits 数组应同时包含 'type' 与 'testType'，
         // 让前端按 hits[].field 逐一标红两列。
         const rows = [
@@ -262,14 +262,14 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
         //   供前端 05g 弹窗按 hits 拆条渲染 bullet；顶层 reason 仍是完整汇总句。
         const singleReasons = (item.hits || []).map(h => (h as any).singleReason);
         expect(singleReasons.every(r => typeof r === 'string' && r.length > 0)).toBe(true);
-        // type 那条 singleReason 只讲案例类型，不含"执行方式"
+        // type 那条 singleReason 只讲用例类型，不含"执行方式"
         const typeHit = (item.hits || []).find(h => h.field === 'type');
-        expect((typeHit as any).singleReason).toContain('案例类型');
+        expect((typeHit as any).singleReason).toContain('用例类型');
         expect((typeHit as any).singleReason).not.toContain('执行方式');
-        // testType 那条 singleReason 只讲执行方式，不含"案例类型"
+        // testType 那条 singleReason 只讲执行方式，不含"用例类型"
         const ttHit = (item.hits || []).find(h => h.field === 'testType');
         expect((ttHit as any).singleReason).toContain('执行方式');
-        expect((ttHit as any).singleReason).not.toContain('案例类型');
+        expect((ttHit as any).singleReason).not.toContain('用例类型');
     });
 
     it('runValidators：非法计划执行次数 → severity=error，category=planExecNum.format', () => {
@@ -299,7 +299,7 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
         expect(droppedIndex.has(1)).toBe(false);
     });
 
-    it('type（案例类型）：列缺失→warn/不校验；列存在→严格（空/缺失/非法 一律 error 剔除）', () => {
+    it('type（用例类型）：列缺失→warn/不校验；列存在→严格（空/缺失/非法 一律 error 剔除）', () => {
         // 两档分级（按"type 列在文件中是否存在"判定，CSV / YAML 同原则）：
         //   · 列缺失（整个文件都没有 type 字段）→ 行级跳过，无 per-row failure、不剔除
         //     （文件级缺列提示由 missingColumns 以 warn 单独产出，本处不重复）
@@ -340,7 +340,7 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
         expect(rm.droppedIndex.has(1)).toBe(true);  // 第二行缺失 type，剔除
     });
 
-    it('key_flag（关键案例）：列缺失→warn/不校验；列存在→严格（空/缺失/非法 一律 error 剔除），同 type 原则', () => {
+    it('key_flag（关键用例）：列缺失→warn/不校验；列存在→严格（空/缺失/非法 一律 error 剔除），同 type 原则', () => {
         // 与 type 相同的两档分级（列缺失→行级跳过；列存在→缺失/空/非法 均 error 剔除）。
         // 完全缺省（整文件无 key_flag 列）→ 行级跳过
         const absent = [{ [TS_ID_COLUMN]: VALID_TSID_1 }];
@@ -378,11 +378,11 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
     });
 
     it('变体表头（用例类型 / testType / 关键标识）不再被识别为枚举字段，按"列缺失"处理（线上无遗留变体表头文件，仅认规范键）', () => {
-        // 线上不存在遗留变体表头文件，枚举校验器仅以规范键（type/案例类型、test_type/执行方式、
-        // key_flag/关键案例）判定取值与列存在性。变体表头视为"列缺失"→ 默认值兜底、不校验、不阻断。
+        // 线上不存在遗留变体表头文件，枚举校验器仅以规范键（type/用例类型、test_type/执行方式、
+        // key_flag/关键用例）判定取值与列存在性。变体表头视为"列缺失"→ 默认值兜底、不校验、不阻断。
 
-        // 仅存在变体表头「用例类型」，无规范「案例类型」→ 视为列缺失，整列被忽略（不校验、不剔除）
-        const variantType = [{ [TS_ID_COLUMN]: VALID_TSID_1, '用例类型': '功能点类111' }];
+        // 仅存在变体表头「类型」，无规范「用例类型」→ 视为列缺失，整列被忽略（不校验、不剔除）
+        const variantType = [{ [TS_ID_COLUMN]: VALID_TSID_1, '类型': '功能点类111' }];
         const rv = runValidators(variantType as any, i => i + 1);
         expect(rv.failuresByKind['enumInvalid'] ?? []).toHaveLength(0);
         expect(rv.droppedIndex.has(0)).toBe(false);
@@ -399,7 +399,7 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
         expect(rkf.failuresByKind['enumInvalid'] ?? []).toHaveLength(0);
         expect(rkf.droppedIndex.has(0)).toBe(false);
 
-        // 对照：规范键「案例类型」缺失（整文件无 type/案例类型）→ 不校验、不剔除（缺失列靠默认值兜底，零回归）
+        // 对照：规范键「用例类型」缺失（整文件无 type/用例类型）→ 不校验、不剔除（缺失列靠默认值兜底，零回归）
         const missingCol = [{ [TS_ID_COLUMN]: VALID_TSID_1 }];
         const rm = runValidators(missingCol as any, i => i + 1);
         expect(rm.failuresByKind['enumInvalid'] ?? []).toHaveLength(0);
@@ -448,7 +448,7 @@ describe('B2 端到端：runValidators / stepPreValidate 集成', () => {
 
     it('tsId 为空（empty）→ 仍然短路本行后续 validator（避免伪 ID 的噪音）', () => {
         // empty 保留"命中即 break"：空 tsId 会退化成 __EMPTY_TSID_ROW_i__ 伪 ID，
-        // 后续字段级 failure 无法定位到真实案例，一起报会造成弹窗噪音爆炸。
+        // 后续字段级 failure 无法定位到真实用例，一起报会造成弹窗噪音爆炸。
         const rows = [
             { [TS_ID_COLUMN]: '', type: '错', description: '「待补充」' },
         ];

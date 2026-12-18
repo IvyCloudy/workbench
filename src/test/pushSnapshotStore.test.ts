@@ -185,8 +185,8 @@ describe('pushSnapshotStore end-to-end（γ/δ/ε mtime 缓存修复）', () => 
 
         const withSample = [
             ['TC001', 'CN-1', 'ok'],
-            ['案例唯一标识，不可修改', '', 'sample-row'], // 长样例
-            ['案例唯一标识', '', 'sample-row-short'],     // 短样例
+            ['用例唯一标识，不可修改', '', 'sample-row'], // 长样例
+            ['用例唯一标识', '', 'sample-row-short'],     // 短样例
             ['TESTCASE_ID', '', 'placeholder-en'],       // 英文占位
         ];
         const result = diffPushSnapshot(filePath, makeTable(headers, withSample));

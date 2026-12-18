@@ -1,41 +1,41 @@
 /**
  * ============================================================================
  *  utils/pointCaseDeleter.ts
- *  测试要点 → 关联测试案例 删除公共方法
+ *  测试要点 → 关联测试用例 删除公共方法
  * ----------------------------------------------------------------------------
  *  职责：
- *    根据测试要点信息（pointId / pointPath / pointName），复用「查看关联案例」
- *    的匹配引擎（pointCaseLinker），把该要点在其绑定案例文件中命中的所有案例
+ *    根据测试要点信息（pointId / pointPath / pointName），复用「查看关联用例」
+ *    的匹配引擎（pointCaseLinker），把该要点在其绑定用例文件中命中的所有用例
  *    从磁盘删除，并同步维护 push-snapshot / highlightStore 等追踪存储，
  *    避免出现"幽灵行"。
  *
- *  线上同步说明（已确认）：通过要点删除案例时，线上案例已由上游先行删除，
- *  删除流程**仅处理本地案例**，不调用任何线上删除接口，也不将删除行标记
- *  为"待同步到线上"（避免 sync 流程误把已删除的线上案例再次发起同步）。
+ *  线上同步说明（已确认）：通过要点删除用例时，线上用例已由上游先行删除，
+ *  删除流程**仅处理本地用例**，不调用任何线上删除接口，也不将删除行标记
+ *  为"待同步到线上"（避免 sync 流程误把已删除的线上用例再次发起同步）。
  *
  *  入参说明：
  *    pointFilePath —— 测试要点文件的绝对路径，通用参数，支持 md / xmind
  *      及未来任意受 pointCaseBindingStore 支持的要点文件类型。绑定查询通过
  *      getCaseOfPoint(pointFilePath) 统一完成，方法内部不区分具体扩展名。
  *
- *  语义对齐（与后端「删除测试案例」结果契约保持一致）：
+ *  语义对齐（与后端「删除测试用例」结果契约保持一致）：
  *    入参 DeleteCasesByPointInput 直接对应后端返回的单条结果项，字段为
  *    { type, data, path, pcoTotal, pointTotal, caseTotal }。
  *    删除触发与定位规则（详见 DeleteCasesByPointInput 注释）：
  *    1. 仅 type ∈ {1, 3} 触发删除（2=失败 / 4=含CMBT不允许删除 不删）。
- *    2. pcoTotal > 0  → path 为功能条目路径：删除案例文件中 path 包含该 path 的
- *       所有案例（前缀匹配，覆盖其下全部测试点/案例）。
- *    3. pointTotal > 1 → path 为测试点路径：删除案例文件中 path 包含该 path 的
- *       所有案例（前缀匹配）。
- *    4. pcoTotal = 0 且 pointTotal = 1 → path 为单个案例路径：删除案例文件中
- *       path 等于该 path 的案例（精确匹配）。
+ *    2. pcoTotal > 0  → path 为功能条目路径：删除用例文件中 path 包含该 path 的
+ *       所有用例（前缀匹配，覆盖其下全部测试点/用例）。
+ *    3. pointTotal > 1 → path 为测试点路径：删除用例文件中 path 包含该 path 的
+ *       所有用例（前缀匹配）。
+ *    4. pcoTotal = 0 且 pointTotal = 1 → path 为单个用例路径：删除用例文件中
+ *       path 等于该 path 的用例（精确匹配）。
  *    5. 匹配到 0 条：不写盘、不报错，返回 deletedCount: 0。
- *    6. 删除后案例文件剩余行数为 0（即全部案例被删）：直接删除该案例文件，
+ *    6. 删除后用例文件剩余行数为 0（即全部用例被删）：直接删除该用例文件，
  *      并清理其绑定关系（point-case-bindings.json）、推送快照、高亮与
- *      linker 缓存，避免出现"空案例文件 / 幽灵绑定"；结果 fileDeleted=true。
+ *      linker 缓存，避免出现"空用例文件 / 幽灵绑定"；结果 fileDeleted=true。
  *
  *  设计要点：
- *    - 使用 withFileLock 对案例文件路径加锁，与 writeBackTestCaseNos 共用
+ *    - 使用 withFileLock 对用例文件路径加锁，与 writeBackTestCaseNos 共用
  *      同一把锁，避免"推送回写"与"删除"并发覆盖。
  *    - 删除会同步剔除 tableData.rows / sourceData / detailTables.rowGroups
  *      / rawRowGroups / rawRowTypes（按主行索引对齐）。
@@ -45,7 +45,7 @@
  *  埋点（TelemetryService）：
  *    · pointCaseDeleter.done   —— 每次调用（无论是否命中）都会上报，字段包含
  *      测试任务维度（testTaskNo/subTestTaskId/artifactId）、要点维度
- *      （pointId/pointName/pointPath）、案例维度（fileExt/deletedCount/
+ *      （pointId/pointName/pointPath）、用例维度（fileExt/deletedCount/
  *      totalRecords/type1/type2/type3/type4）以及 costMs。
  *    · pointCaseDeleter.error  —— 抛异常路径统一上报，包含 errorMessage/
  *      stackHead + taskInfo/point 上下文，便于线上定位。
@@ -99,25 +99,25 @@ function deleterErrProps(err: any, extras?: Record<string, string>): Record<stri
 // ============================================================================
 
 /**
- * 删除入参（对齐后端「删除测试案例」结果契约）。
+ * 删除入参（对齐后端「删除测试用例」结果契约）。
  *
- * 后端对一次「通过测试要点删除测试案例」调用返回若干结果项，每项携带：
+ * 后端对一次「通过测试要点删除测试用例」调用返回若干结果项，每项携带：
  *   - type     删除结果类型（1-成功 / 2-失败 data 返回失败原因 /
- *              3-删除失败 data 返回路径不存在 / 4-包含 CMBT 案例不允许删除）
+ *              3-删除失败 data 返回路径不存在 / 4-包含 CMBT 用例不允许删除）
  *   - data     保存/删除结果（type=2/3 时承载失败原因 / 路径不存在说明）
- *   - path     路径（功能条目路径 / 测试点路径 / 单个案例路径，取决于下方规则）
+ *   - path     路径（功能条目路径 / 测试点路径 / 单个用例路径，取决于下方规则）
  *   - pcoTotal 功能条目数
  *   - pointTotal 测试要点数
- *   - caseTotal  案例数
+ *   - caseTotal  用例数
  *
- * 前端复用后端判定好的语义，直接按下列规则定位要删除的本地案例：
+ * 前端复用后端判定好的语义，直接按下列规则定位要删除的本地用例：
  *   1. 仅当 type ∈ {1, 3} 时才真正触发删除（2/4 不删）。
- *   2. pcoTotal > 0  → path 是「功能条目路径」，删除案例文件中 path 包含该 path 的
- *      所有案例（前缀匹配，覆盖其下所有测试点/案例）。
- *   3. pointTotal > 1 → path 是「测试点路径」，删除案例文件中 path 包含该 path 的
- *      所有案例（前缀匹配，覆盖该测试点下所有案例）。
- *   4. pcoTotal === 0 且 pointTotal === 1 → path 是「单个案例路径」，删除案例文件中
- *      path 等于该 path 的案例（精确匹配）。
+ *   2. pcoTotal > 0  → path 是「功能条目路径」，删除用例文件中 path 包含该 path 的
+ *      所有用例（前缀匹配，覆盖其下所有测试点/用例）。
+ *   3. pointTotal > 1 → path 是「测试点路径」，删除用例文件中 path 包含该 path 的
+ *      所有用例（前缀匹配，覆盖该测试点下所有用例）。
+ *   4. pcoTotal === 0 且 pointTotal === 1 → path 是「单个用例路径」，删除用例文件中
+ *      path 等于该 path 的用例（精确匹配）。
  *
  * 注：path 归一化（反斜杠→斜杠、首/尾斜杠 trim）在匹配时统一处理；
  *     data 字段仅用于日志/回显与埋点，不参与匹配。
@@ -127,24 +127,24 @@ export interface DeleteCasesByPointInput {
     type?: number;
     /** 保存/删除结果描述（type=2/3 时承载失败原因；不参与匹配） */
     data?: string;
-    /** 路径：功能条目路径 / 测试点路径 / 单个案例路径（视 pcoTotal/pointTotal 而定） */
+    /** 路径：功能条目路径 / 测试点路径 / 单个用例路径（视 pcoTotal/pointTotal 而定） */
     path?: string;
     /** 功能条目数 */
     pcoTotal?: number;
     /** 测试要点数 */
     pointTotal?: number;
-    /** 案例数 */
+    /** 用例数 */
     caseTotal?: number;
 }
 
 /**
  * 多要点删除入参：一组要点（pointId / pointPath 至少一个非空）。
  *
- * 语义：多个要点之间存在「并集」关系——凡是命中其中任意一个要点的案例
- * 都会被删除（同一个案例只会删除一次，不会因命中多个要点而被重复剔除）。
+ * 语义：多个要点之间存在「并集」关系——凡是命中其中任意一个要点的用例
+ * 都会被删除（同一个用例只会删除一次，不会因命中多个要点而被重复剔除）。
  * 用法示例：
  *   · 单次调用传入单个要点：points 长度为 1，完全等价于 deleteCasesByPoint
- *   · 批量场景：points 长度 > 1，一次调用删除多个要点关联的案例
+ *   · 批量场景：points 长度 > 1，一次调用删除多个要点关联的用例
  *
  * 约束：points 中每一项自身仍需满足「pointId 与 pointPath 至少一个非空」，
  * 全部为空或全部仅传 pointName 会抛错。
@@ -165,23 +165,23 @@ export interface DeleteCasesTaskInfo {
     testTaskNo?: string;
     /** 子任务 ID */
     subTestTaskId?: string;
-    /** 产出物 ID（一般 = 案例文件 basename，可缺省，缺省时 deleter 会用 basename 兜底） */
+    /** 产出物 ID（一般 = 用例文件 basename，可缺省，缺省时 deleter 会用 basename 兜底） */
     artifactId?: string;
 }
 
-/** 被删除的单条案例摘要 */
+/** 被删除的单条用例摘要 */
 export interface DeletedCaseItem {
-    /** 案例 testcase_id（主键） */
+    /** 用例 testcase_id（主键） */
     testcaseId: string;
-    /** 案例名称（案例文件 name 字段的值） */
+    /** 用例名称（用例文件 name 字段的值） */
     caseName: string;
 }
 
 /** 单个要点的删除明细 */
 export interface DeleteCasesByPointResult {
-    /** 要点身份（入参回显，便于核对"哪个要点删了哪些案例"） */
+    /** 要点身份（入参回显，便于核对"哪个要点删了哪些用例"） */
     point: { type: number; path: string; data: string; pcoTotal: number; pointTotal: number };
-    /** 被删除的案例列表（顺序为磁盘中出现顺序） */
+    /** 被删除的用例列表（顺序为磁盘中出现顺序） */
     deletedCases: DeletedCaseItem[];
     /** 被删除的行数（== deletedCases.length） */
     deletedCount: number;
@@ -191,23 +191,23 @@ export interface DeleteCasesByPointResult {
 
 /** 多要点删除的聚合结果（每个要点一项 DeleteCasesByPointResult） */
 export interface DeleteCasesByPointsResult {
-    /** 案例文件绝对路径 */
+    /** 用例文件绝对路径 */
     filePath: string;
     /** 逐要点的删除明细（顺序与入参 points 一致） */
     perPoint: DeleteCasesByPointResult[];
-    /** 被删除的案例列表（去重后的并集，顺序为磁盘中出现顺序） */
+    /** 被删除的用例列表（去重后的并集，顺序为磁盘中出现顺序） */
     deletedCases: DeletedCaseItem[];
-    /** 实际被删除的案例去重计数（== deletedCases.length） */
+    /** 实际被删除的用例去重计数（== deletedCases.length） */
     deletedCount: number;
     /** 匹配类型分档汇总（所有要点合并） */
     typeCount: { type1: number; type2: number; type3: number; type4: number };
-    /** 案例文件原总行数 */
+    /** 用例文件原总行数 */
     totalRecords: number;
     /** 删除后剩余行数 */
     remainingRecords: number;
-    /** 案例文件是否因本次删除被整体清空并删除 */
+    /** 用例文件是否因本次删除被整体清空并删除 */
     fileDeleted: boolean;
-    /** 被删除的案例文件绝对路径（fileDeleted 为 true 时填充，否则为空串） */
+    /** 被删除的用例文件绝对路径（fileDeleted 为 true 时填充，否则为空串） */
     deletedFilePath?: string;
     /** 文件删除失败原因（删除成功为空串；删除尝试失败时为错误描述） */
     fileDeleteError?: string;
@@ -226,14 +226,14 @@ const PATH_FIELD = 'path';
 // ============================================================================
 
 /**
- * 【公共方法·单点】根据单个后端删除结果项删除其关联的测试案例。
+ * 【公共方法·单点】根据单个后端删除结果项删除其关联的测试用例。
  *
  * 等价于 deleteCasesByPoints(pointFilePath, { points: [point] })，保留老的
  * 调用方签名不变（向后兼容）。
  *
  * @param pointFilePath  测试要点文件绝对路径（通用参数，支持 md / xmind
  *                       及其他任何受 pointCaseBindingStore 支持的类型），
- *                       用于查绑定得到案例文件
+ *                       用于查绑定得到用例文件
  * @param point          DeleteCasesByPointInput（对齐后端结果项）：
  *                       { type, data?, path, pcoTotal?, pointTotal?, caseTotal? }；
  *                       仅 type ∈ {1, 3} 触发删除；按 pcoTotal / pointTotal / path
@@ -243,8 +243,8 @@ const PATH_FIELD = 'path';
  *
  * @throws
  *   - 入参非法（type 不是 1/3/4，或触发删除的 type 却缺少 path）
- *   - pointFilePath 未绑定任何案例文件
- *   - 案例文件不存在 / 类型不支持
+ *   - pointFilePath 未绑定任何用例文件
+ *   - 用例文件不存在 / 类型不支持
  *   - 文件解析或保存失败
  */
 export async function deleteCasesByPoint(
@@ -257,10 +257,10 @@ export async function deleteCasesByPoint(
 }
 
 /**
- * 【公共方法·多点】根据多个后端删除结果项，一次性删除其关联的测试案例。
+ * 【公共方法·多点】根据多个后端删除结果项，一次性删除其关联的测试用例。
  *
- * 多个结果项之间是「并集」语义：命中其中任意一个结果项的案例都会被删除；
- * 同一个案例即使同时命中多个结果项，也只会被剔除一次（不会重复删除）。
+ * 多个结果项之间是「并集」语义：命中其中任意一个结果项的用例都会被删除；
+ * 同一个用例即使同时命中多个结果项，也只会被剔除一次（不会重复删除）。
  * 入参每项均为 DeleteCasesByPointInput（对齐后端结果项），规则同上。
  *
  * @param pointFilePath  测试要点文件绝对路径（同 deleteCasesByPoint）
@@ -271,8 +271,8 @@ export async function deleteCasesByPoint(
  * @throws
  *   - points 为空数组 / 非数组 → 抛错
  *   - 任一要点 type 非法（非 1/3/4），或触发删除的 type 却缺少 path → 抛错
- *   - pointFilePath 未绑定任何案例文件
- *   - 案例文件不存在 / 类型不支持
+ *   - pointFilePath 未绑定任何用例文件
+ *   - 用例文件不存在 / 类型不支持
  *   - 文件解析或保存失败
  */
 export async function deleteCasesByPoints(
@@ -316,7 +316,7 @@ export async function deleteCasesByPoints(
         // 仅 type∈{1,3} 触发删除，且必须带非空 path
         const ppath = (raw.path ?? '').toString().trim();
         if ((type === 1 || type === 3) && !ppath) {
-            const err = new Error(`类型=${type} 必须携带非空路径才能定位待删案例`);
+            const err = new Error(`类型=${type} 必须携带非空路径才能定位待删用例`);
             emitErrorTelemetry(err, tInfo, { points: input.points }, '');
             throw err;
         }
@@ -330,15 +330,15 @@ export async function deleteCasesByPoints(
         });
     }
 
-    // ---- 2) 查绑定 → 案例文件路径 ----
+    // ---- 2) 查绑定 → 用例文件路径 ----
     const casePath = getCaseOfPoint(pointFilePath);
     if (!casePath) {
-        const err = new Error('测试要点未绑定案例文件');
+        const err = new Error('测试要点未绑定用例文件');
         emitErrorTelemetry(err, tInfo, { points: input.points }, '');
         throw err;
     }
     if (!fs.existsSync(casePath)) {
-        const err = new Error('案例文件不存在');
+        const err = new Error('用例文件不存在');
         emitErrorTelemetry(err, tInfo, { points: input.points }, casePath);
         throw err;
     }
@@ -380,11 +380,11 @@ async function deleteCasesFromCaseFile(
 }
 
 /**
- * 【内部】直接对案例文件执行删除（多要点并集）。已在锁内，不再加锁。
+ * 【内部】直接对用例文件执行删除（多要点并集）。已在锁内，不再加锁。
  * 单元测试可通过 __test_only__ 命名空间访问，避免测试环境依赖 vscode.workspace
- * （跳过要点文件 → 案例文件的绑定查询层，直接以案例文件绝对路径作为入口）。
+ * （跳过要点文件 → 用例文件的绑定查询层，直接以用例文件绝对路径作为入口）。
  *
- * 多要点语义：逐行扫描案例，命中 points 中任意一个要点即标记删除；
+ * 多要点语义：逐行扫描用例，命中 points 中任意一个要点即标记删除；
  * 同一行即使命中多个要点也只在 deletedRowIdxSet 中记录一次（Set 去重），
  * 因此不会产生重复删除。
  */
@@ -411,11 +411,11 @@ async function deleteCasesFromCaseFileMulti(
     // ---- 3.2) 在 tableData 上就地匹配（不依赖 linker 缓存，避免拿旧快照） ----
     //   新契约（对齐后端删除结果项）：
     //     · 仅 type ∈ {1, 3} 触发删除；type=2/4 不删（type3 记录到 typeCount.type3）
-    //     · pcoTotal > 0      → path 是功能条目路径，删除「path 包含 path」的所有案例（前缀）
-    //     · pointTotal > 1    → path 是测试点路径，删除「path 包含 path」的所有案例（前缀）
-    //     · pcoTotal=0 且 pointTotal=1 → path 是单个案例路径，删除「path 等于 path」的案例（精确）
+    //     · pcoTotal > 0      → path 是功能条目路径，删除「path 包含 path」的所有用例（前缀）
+    //     · pointTotal > 1    → path 是测试点路径，删除「path 包含 path」的所有用例（前缀）
+    //     · pcoTotal=0 且 pointTotal=1 → path 是单个用例路径，删除「path 等于 path」的用例（精确）
     //   typeCount 分档（保持埋点字段名兼容）：
-    //     type1 = 精确匹配删除（单案例），type2 = 前缀匹配删除（功能条目/测试点），
+    //     type1 = 精确匹配删除（单用例），type2 = 前缀匹配删除（功能条目/测试点），
     //     type3 = 未触发删除（type=2/4 合计），type4 = 其中 type=4（含 CMBT 不允许删除）
     //            的明细，便于把"业务规则拦截(CMBT)"与"真实失败(type=2)"在聚合埋点里区分统计
     const tsIdIdx = headers.indexOf(TS_ID_COLUMN);
@@ -439,7 +439,7 @@ async function deleteCasesFromCaseFileMulti(
     const deletedRowIdxSet = new Set<number>();
     /** 每个要点命中的行下标集合（用于逐要点明细，避免重复计入 deletedCases） */
     const perPointRowIdx: Set<number>[] = points.map(() => new Set<number>());
-    /** 被删除案例的摘要（顺序为磁盘中出现顺序） */
+    /** 被删除用例的摘要（顺序为磁盘中出现顺序） */
     const deletedCases: DeletedCaseItem[] = [];
     const typeCount = { type1: 0, type2: 0, type3: 0, type4: 0 };
     /** 逐要点匹配的 type 分档 */
@@ -482,7 +482,7 @@ async function deleteCasesFromCaseFileMulti(
         }
     }
 
-    // 构造逐要点结果（仅首次命中要点带走该案例，避免重复计入 deletedCases）
+    // 构造逐要点结果（仅首次命中要点带走该用例，避免重复计入 deletedCases）
     const perPoint: DeleteCasesByPointResult[] = points.map((_pt, p) => {
         const cases: DeletedCaseItem[] = [];
         for (const idx of perPointRowIdx[p]) {
@@ -504,7 +504,7 @@ async function deleteCasesFromCaseFileMulti(
         };
     });
 
-    // 去重后的被删除案例摘要（顺序为磁盘中出现顺序）
+    // 去重后的被删除用例摘要（顺序为磁盘中出现顺序）
     for (const idx of Array.from(deletedRowIdxSet).sort((a, b) => a - b)) {
         const rec = getRecordFromRow(sourceData, rows[idx], idx, headers, {
             parentIdIdx, pathIdx, caseIdIdx, nameIdx,
@@ -539,10 +539,10 @@ async function deleteCasesFromCaseFileMulti(
 
     const remainingRecords = totalRecords - deletedCases.length;
 
-    // ---- 3.5) 若删除后案例文件已空（remainingRecords===0），则整体删除该文件 ----
+    // ---- 3.5) 若删除后用例文件已空（remainingRecords===0），则整体删除该文件 ----
     //   删除走 deleteCaseFileRecoverable（移到回收站，复用原生 Move to Trash，
-    //   F4：避免"通过要点清空案例文件"时静默永久丢失、且可像直接删除一样从回收站找回），
-    //   并清理其绑定关系 + 所有相关追踪存储，避免出现"幽灵案例文件/绑定"。
+    //   F4：避免"通过要点清空用例文件"时静默永久丢失、且可像直接删除一样从回收站找回），
+    //   并清理其绑定关系 + 所有相关追踪存储，避免出现"幽灵用例文件/绑定"。
     if (remainingRecords === 0) {
         let fileDeleted = false;
         let fileDeleteError = '';
@@ -555,7 +555,7 @@ async function deleteCasesFromCaseFileMulti(
         } catch (err: any) {
             // deleteCaseFileRecoverable 内部已兜底，理论上不会抛；此处仅双保险
             fileDeleteError = err?.message || String(err);
-            logger.warn('删除空的案例文件失败（不影响绑定清理）', err?.message);
+            logger.warn('删除空的用例文件失败（不影响绑定清理）', err?.message);
         }
 
         // 统一清理该文件的全部追踪态存储 + 绑定关系（与文件系统删除路径共用同一逻辑）
@@ -568,7 +568,7 @@ async function deleteCasesFromCaseFileMulti(
         // 失效 linker 缓存（下次匹配拿磁盘最新记录）
         try { clearLinkerCache(); } catch { /* ignore */ }
 
-        logger.info('deleteCasesByPoints: 案例文件已清空并删除', {
+        logger.info('deleteCasesByPoints: 用例文件已清空并删除', {
             casePath: path.basename(casePath),
             pointCount: points.length,
             deletedCount: deletedCases.length,
@@ -590,7 +590,7 @@ async function deleteCasesFromCaseFileMulti(
         };
     }
 
-    // ---- 3.5) 落盘（案例文件 + 推送快照一次性写入，避免重复读盘） ----
+    // ---- 3.5) 落盘（用例文件 + 推送快照一次性写入，避免重复读盘） ----
     //   删除后 tableData 即为新基线，直接用它一次性构建快照并落盘，
     //   跳过 savePushSnapshot 内部的 loadStore 全量读盘（删除场景已持有内存态）。
     let snapshotMap: Record<string, string> = {};
@@ -600,7 +600,7 @@ async function deleteCasesFromCaseFileMulti(
         logger.warn('buildSnapshotsForFile 失败（不影响删除主流程）', err?.message);
     }
 
-    // 案例文件落盘
+    // 用例文件落盘
     await parser.save(casePath, tableData, sourceData);
 
     // 推送快照落盘（已含内存态，仅一次 writeFile，不再回读整个快照文件）
@@ -651,20 +651,20 @@ async function deleteCasesFromCaseFileMulti(
 // ============================================================================
 
 /**
- * 单条案例是否命中给定「删除结果项」的 path 规则。
+ * 单条用例是否命中给定「删除结果项」的 path 规则。
  *
- * @param recPath    案例记录的 path（已归一化，见 matchType_ 调用方）
+ * @param recPath    用例记录的 path（已归一化，见 matchType_ 调用方）
  * @param targetPath 入参 path（已归一化）
  * @param mode       'exact' 精确匹配（pcoTotal=0 且 pointTotal=1）
  *                    'prefix' 前缀匹配（pcoTotal>0 或 pointTotal>1）
- * @returns true 表示应删除该案例
+ * @returns true 表示应删除该用例
  *
  * 归一化：反斜杠→斜杠、首尾斜杠 trim、连续斜杠折叠，由调用方先 normalizePointPath。
  */
 function pathHit_(recPath: string, targetPath: string, mode: 'exact' | 'prefix'): boolean {
     if (!targetPath) return false;
     if (mode === 'exact') return recPath === targetPath;
-    // prefix：案例 path 以目标 path 开头（后面紧跟 '/' 或等于自身，避免 "a" 误命中 "abc"）
+    // prefix：用例 path 以目标 path 开头（后面紧跟 '/' 或等于自身，避免 "a" 误命中 "abc"）
     return recPath === targetPath || recPath.startsWith(targetPath + '/');
 }
 
@@ -756,15 +756,15 @@ function applyRemoveByIndices(
  *   ┌── 测试任务维度
  *   │   testTaskNo         调用方传入的测试任务编号（缺省 ''）
  *   │   subTestTaskId      调用方传入的子任务 ID（缺省 ''）
- *   │   artifactId         调用方传入的产出物 ID；缺省时以案例文件 basename 兜底
+ *   │   artifactId         调用方传入的产出物 ID；缺省时以用例文件 basename 兜底
  *   ├── 要点维度
  *   │   pointId            入参 pointId（原文，可空）
  *   │   pointName          入参 pointName（原文，可空）
  *   │   pointPath          入参 pointPath（**原文**，未归一化，可空）
- *   ├── 案例维度
- *   │   fileExt            案例文件扩展名（.yaml / .json / .csv）
- *   │   deletedCount       实际被删除案例数（核心业务指标）
- *   │   totalRecords       案例文件原总行数
+ *   ├── 用例维度
+ *   │   fileExt            用例文件扩展名（.yaml / .json / .csv）
+ *   │   deletedCount       实际被删除用例数（核心业务指标）
+ *   │   totalRecords       用例文件原总行数
  *   │   remainingRecords   删除后剩余行数
  *   │   type1/type2/type3/type4  分档命中数（匹配置信度分析；type4 = 含 CMBT 拦截）
  *   └── 性能
@@ -772,7 +772,7 @@ function applyRemoveByIndices(
  */
 
 /**
- * 案例删除「案例维度」埋点字段构造器（逐要点 done 与多要点聚合 done 共享）。
+ * 用例删除「用例维度」埋点字段构造器（逐要点 done 与多要点聚合 done 共享）。
  * 同时负责 deletedTestcaseIds 的 join / 超长截断 / 计数（复用 telemetryTsIdListProps），
  * 避免两个上报函数各自手写导致字段不一致 / 缺截断保护。
  */
@@ -827,7 +827,7 @@ function emitDoneTelemetry(
             pcoTotal: String(p.pcoTotal),
             pointTotal: String(p.pointTotal),
             caseTotal: String(p.caseTotal),
-            // 案例维度（文件级字段取自聚合结果，单要点字段取自 pp，保证与聚合事件字段一致）
+            // 用例维度（文件级字段取自聚合结果，单要点字段取自 pp，保证与聚合事件字段一致）
             ...pointDeletionCaseProps({
                 filePath: agg.filePath,
                 deletedCount: pp.deletedCount,
@@ -877,7 +877,7 @@ function emitAggregateDoneTelemetry(
             pcoTotal: joinField(p => String(p.pcoTotal)),
             pointTotal: joinField(p => String(p.pointTotal)),
             caseTotal: joinField(p => String(p.caseTotal)),
-            // 案例维度（与逐要点事件共享构造器，保证字段完全一致）
+            // 用例维度（与逐要点事件共享构造器，保证字段完全一致）
             ...pointDeletionCaseProps(result),
         });
     } catch {
@@ -887,7 +887,7 @@ function emitAggregateDoneTelemetry(
 
 /**
  * 上报 pointCaseDeleter.error —— 覆盖所有抛异常路径：
- * 入参非法 / 未绑定 / 案例文件不存在 / 解析失败 / 保存失败。
+ * 入参非法 / 未绑定 / 用例文件不存在 / 解析失败 / 保存失败。
  *
  * 字段：telemetryErrProps + 上下文（testTaskNo/subTestTaskId/artifactId +
  * pointId/pointName/pointPath + fileExt/artifactId 兜底）。

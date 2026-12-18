@@ -9,7 +9,7 @@
  *
  *  较大处理逻辑已拆分至：
  *    - handlers/pushHandler.ts       文件推送
- *    - handlers/fileCreator.ts       文件创建（测试案例 / 测试要点）
+ *    - handlers/fileCreator.ts       文件创建（测试用例 / 测试要点）
  *    - handlers/workspaceListeners.ts 工作区文件变化监听（重命名、删除）
  *    - handlers/yamlPreOpenInterceptor.ts YAML CustomEditor 打开前置拦截
  *    - utils/storageInitializer.ts   存储初始化与孤儿记录清理
@@ -67,17 +67,17 @@ export async function activate(context: vscode.ExtensionContext) {
     });
 
     // 关闭 VSCode 原生"删除确认"弹窗（files.confirmDelete）。
-    // 案例文件删除必须走插件自己的确认 + TMS 同步拦截（onWillDeleteFiles），
+    // 用例文件删除必须走插件自己的确认 + TMS 同步拦截（onWillDeleteFiles），
     // 而原生 Delete 的 "Move to Trash / Cancel" 框在 onWillDeleteFiles 之前弹出、且无法被插件拦截/压制，
     // 故在此全局关闭原生确认框。关闭后点系统 Delete 不再弹原生框，直接触发
-    // onWillDeleteFiles —— 普通文件我们不会拦截（正常删除），案例文件则走插件确认弹窗。
+    // onWillDeleteFiles —— 普通文件我们不会拦截（正常删除），用例文件则走插件确认弹窗。
     try {
         const confirmDelete = vscode.workspace.getConfiguration('files').get<boolean>('confirmDelete');
         if (confirmDelete === true) {
             await vscode.workspace
                 .getConfiguration('files')
                 .update('confirmDelete', false, vscode.ConfigurationTarget.Global);
-            console.log('[Extension] 已关闭 files.confirmDelete，案例文件删除将走插件确认拦截');
+            console.log('[Extension] 已关闭 files.confirmDelete，用例文件删除将走插件确认拦截');
         }
     } catch (err: any) {
         console.warn('[Extension] 关闭 files.confirmDelete 失败（已忽略）:', err?.message || err);
@@ -177,7 +177,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
 
-        // ---- 新增测试案例（右键子菜单 - CSV） ----
+        // ---- 新增测试用例（右键子菜单 - CSV） ----
         vscode.commands.registerCommand(
             'testcaseViewer.createNewTestCaseCsv',
             async (uri: vscode.Uri, selectedUris?: vscode.Uri[]) => {
@@ -186,12 +186,12 @@ export async function activate(context: vscode.ExtensionContext) {
                 try {
                     await handleCreateNewTestCase(targets, context, '.csv');
                 } catch (err: any) {
-                    showToast(undefined, 'error', `创建测试案例失败: ${err.message || err}`);
+                    showToast(undefined, 'error', `创建测试用例失败: ${err.message || err}`);
                 }
             }
         ),
 
-        // ---- 新增测试案例（右键子菜单 - YAML） ----
+        // ---- 新增测试用例（右键子菜单 - YAML） ----
         vscode.commands.registerCommand(
             'testcaseViewer.createNewTestCaseYaml',
             async (uri: vscode.Uri, selectedUris?: vscode.Uri[]) => {
@@ -200,12 +200,12 @@ export async function activate(context: vscode.ExtensionContext) {
                 try {
                     await handleCreateNewTestCase(targets, context, '.yaml');
                 } catch (err: any) {
-                    showToast(undefined, 'error', `创建测试案例失败: ${err.message || err}`);
+                    showToast(undefined, 'error', `创建测试用例失败: ${err.message || err}`);
                 }
             }
         ),
 
-        // ---- 新增测试案例（命令面板入口） ----
+        // ---- 新增测试用例（命令面板入口） ----
         vscode.commands.registerCommand(
             'testcaseViewer.createNewTestCase',
             async (uri: vscode.Uri, selectedUris?: vscode.Uri[]) => {
@@ -215,7 +215,7 @@ export async function activate(context: vscode.ExtensionContext) {
                     await handleCreateNewTestCase(targets, context);
                 } catch (err: any) {
                     TelemetryService.sendTelemetryErrorEvent('createNewTestCase.commandError', telemetryErrProps(err));
-                    showToast(undefined, 'error', `创建测试案例失败: ${err.message || err}`);
+                    showToast(undefined, 'error', `创建测试用例失败: ${err.message || err}`);
                 }
             }
         ),
@@ -242,7 +242,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
 
-        // ---- 快速创建测试案例（命令面板） ----
+        // ---- 快速创建测试用例（命令面板） ----
         vscode.commands.registerCommand(
             'testcaseViewer.createNewTestCaseQuick',
             async () => {
@@ -252,7 +252,7 @@ export async function activate(context: vscode.ExtensionContext) {
                 let targetUri: vscode.Uri | undefined;
 
                 if (activeUri) {
-                    if (activeUri.fsPath.includes('测试案例')) {
+                    if (activeUri.fsPath.includes('测试用例')) {
                         const stats = await fs.promises.stat(activeUri.fsPath);
                         if (stats.isFile()) {
                             targetUri = vscode.Uri.file(path.dirname(activeUri.fsPath));
@@ -263,7 +263,7 @@ export async function activate(context: vscode.ExtensionContext) {
                 }
 
                 if (!targetUri) {
-                    showToast(undefined, 'warning', '请在测试案例目录下使用此命令，或在资源管理器中右键点击测试案例文件夹');
+                    showToast(undefined, 'warning', '请在测试用例目录下使用此命令，或在资源管理器中右键点击测试用例文件夹');
                     return;
                 }
 
@@ -271,7 +271,7 @@ export async function activate(context: vscode.ExtensionContext) {
                     await handleCreateNewTestCase([targetUri], context);
                 } catch (err: any) {
                     TelemetryService.sendTelemetryErrorEvent('createNewTestCaseQuick.commandError', telemetryErrProps(err));
-                    showToast(undefined, 'error', `创建测试案例失败: ${err.message || err}`);
+                    showToast(undefined, 'error', `创建测试用例失败: ${err.message || err}`);
                 }
             }
         ),
@@ -318,7 +318,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
 
-        // ---- 绑定测试案例（右键测试要点 .md/.xmind） ----
+        // ---- 绑定测试用例（右键测试要点 .md/.xmind） ----
         vscode.commands.registerCommand(
             'testcaseViewer.bindTestCases',
             async (uri: vscode.Uri) => {
@@ -332,7 +332,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
 
-        // ---- 绑定测试要点（右键测试案例 .csv/.yaml/.json） ----
+        // ---- 绑定测试要点（右键测试用例 .csv/.yaml/.json） ----
         vscode.commands.registerCommand(
             'testcaseViewer.bindTestPoints',
             async (uri: vscode.Uri) => {
@@ -346,7 +346,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
 
-        // ---- 跳转到已绑定的测试案例（右键 .md/.xmind） ----
+        // ---- 跳转到已绑定的测试用例（右键 .md/.xmind） ----
         vscode.commands.registerCommand(
             'testcaseViewer.jumpToBoundCase',
             async (uri: vscode.Uri) => {

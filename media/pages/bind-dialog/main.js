@@ -119,7 +119,7 @@
     // ---------- 渲染 ----------
     function renderHeader() {
         el.dialogTitle.textContent = state.direction === 'point-to-cases'
-            ? '绑定测试案例'
+            ? '绑定测试用例'
             : '绑定测试要点';
         el.srcName.textContent = state.sourceRelPath || state.sourceName;
         el.srcName.title = state.sourceAbsPath;

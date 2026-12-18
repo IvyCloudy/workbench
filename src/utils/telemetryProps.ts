@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  utils/telemetryProps.ts
- *  删除案例 / 通用埋点的「纯字符串 props 构造器」集合（不依赖 vscode）
+ *  删除用例 / 通用埋点的「纯字符串 props 构造器」集合（不依赖 vscode）
  * ----------------------------------------------------------------------------
  *  背景：extensionHelpers 依赖 vscode（getActiveFileUri 等），而部分底层模块
  *        （如 pointCaseDeleter / http）需要保持「单测友好、无 vscode 依赖」，
@@ -11,7 +11,7 @@
  *  职责：
  *    - telemetryErrProps                错误上报公共字段（errorMessage / stackHead）
  *    - telemetryTsIdListProps           tsId 列表压扁（join → 超长截断 → 计数 → 标记）
- *    - caseDeletionTelemetryProps       案例删除类埋点统一字段构造器（全场景一致命名）
+ *    - caseDeletionTelemetryProps       用例删除类埋点统一字段构造器（全场景一致命名）
  *    - syncDeletedResultTelemetryProps  同步删除结果事件统一字段构造器
  * ============================================================================
  */
@@ -58,7 +58,7 @@ const TELEMETRY_TSID_LIST_MAX_LEN = 8000;
 export function telemetryTsIdListProps(lists: Record<string, ReadonlyArray<string>>): Record<string, string> {
     const props: Record<string, string> = {};
     for (const [key, ids] of Object.entries(lists)) {
-        // MBT 案例线上 sourceId 已去前缀，埋点里的 testcase_id 明细同样去前缀，
+        // MBT 用例线上 sourceId 已去前缀，埋点里的 testcase_id 明细同样去前缀，
         // 便于与线上按 sourceId 审计关联；此处统一收敛，所有删除类埋点自动生效。
         const arr = (Array.isArray(ids) ? ids : []).map(normalizeSourceId);
         props[`${key}Count`] = String(arr.length);
@@ -91,13 +91,13 @@ export function telemetryTsIdListProps(lists: Record<string, ReadonlyArray<strin
 }
 
 /**
- * 案例删除类埋点的**统一字段构造器**（全场景一致命名）。
+ * 用例删除类埋点的**统一字段构造器**（全场景一致命名）。
  *
- * 目的：让「通过要点删除关联案例 / 编辑器内删除案例行 / 批量删除案例」
- * 等所有案例删除场景的埋点，携带**完全一致**的字段命名，便于跨场景聚合与下钻分析。
+ * 目的：让「通过要点删除关联用例 / 编辑器内删除用例行 / 批量删除用例」
+ * 等所有用例删除场景的埋点，携带**完全一致**的字段命名，便于跨场景聚合与下钻分析。
  *
  * 输出字段：
- *   - deletedFilePath                 : 被删除案例所在文件的**绝对路径**（未传入则为空串）
+ *   - deletedFilePath                 : 被删除用例所在文件的**绝对路径**（未传入则为空串）
  *   - deletedTestcaseIds              : 本次成功删除（线上同步）的 testcase_id，`|` 拼接
  *   - deletedTestcaseIdsCount         : 上述列表真实条数
  *   - deletedTestcaseIdsTruncated     : 仅截断时出现，恒为 'true'

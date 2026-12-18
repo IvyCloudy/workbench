@@ -56,9 +56,9 @@ describe('pointCaseBindingStore', () => {
 
     beforeEach(async () => {
         tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pcb-test-'));
-        // 目录结构：<root>/测试任务/T1/{测试大纲, 测试案例}
+        // 目录结构：<root>/测试任务/T1/{测试大纲, 测试用例}
         fs.mkdirSync(path.join(tmpRoot, '测试任务', 'T1', '测试大纲'), { recursive: true });
-        fs.mkdirSync(path.join(tmpRoot, '测试任务', 'T1', '测试案例'), { recursive: true });
+        fs.mkdirSync(path.join(tmpRoot, '测试任务', 'T1', '测试用例'), { recursive: true });
         setupWorkspace(tmpRoot);
         const store = await importStore();
         store.clearCache(); // 清理 module 级缓存，避免测试间干扰
@@ -74,8 +74,8 @@ describe('pointCaseBindingStore', () => {
     it('setPointCases: 传入超过 1 个 case 时抛错', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
-        const c2 = path.join(tmpRoot, '测试任务/T1/测试案例/c2.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
+        const c2 = path.join(tmpRoot, '测试任务/T1/测试用例/c2.yaml');
         fs.writeFileSync(p, '# a');
         fs.writeFileSync(c1, '');
         fs.writeFileSync(c2, '');
@@ -86,7 +86,7 @@ describe('pointCaseBindingStore', () => {
         const store = await importStore();
         const pA = path.join(tmpRoot, '测试任务/T1/测试大纲/A.md');
         const pB = path.join(tmpRoot, '测试任务/T1/测试大纲/B.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(pA, ''); fs.writeFileSync(pB, ''); fs.writeFileSync(c1, '');
 
         await store.setPointCases(pA, [c1]);
@@ -96,7 +96,7 @@ describe('pointCaseBindingStore', () => {
     it('setPointCases: 空数组等价于解绑', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
         expect(store.getCaseOfPoint(p)).toBe(c1);
@@ -107,8 +107,8 @@ describe('pointCaseBindingStore', () => {
     it('setCasePoints: 目标 point 已绑定其他 case 时抛错', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
-        const c2 = path.join(tmpRoot, '测试任务/T1/测试案例/c2.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
+        const c2 = path.join(tmpRoot, '测试任务/T1/测试用例/c2.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, ''); fs.writeFileSync(c2, '');
         await store.setPointCases(p, [c1]);
         await expect(store.setCasePoints(c2, [p])).rejects.toThrow(/已绑定其他/);
@@ -120,7 +120,7 @@ describe('pointCaseBindingStore', () => {
     it('getCaseOfPoint / getPointOfCase 双向可查', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
         expect(store.getCaseOfPoint(p)).toBe(c1);
@@ -130,7 +130,7 @@ describe('pointCaseBindingStore', () => {
     it('buildBoundFileMap: point 与 case 均可 O(1) 查表', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
         const map = store.buildBoundFileMap(tmpRoot);
@@ -149,7 +149,7 @@ describe('pointCaseBindingStore', () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
         const pNew = path.join(tmpRoot, '测试任务/T1/测试大纲/a-new.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
 
@@ -164,8 +164,8 @@ describe('pointCaseBindingStore', () => {
     it('renamePathInBindings: case 重命名时同步更新', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
-        const c1New = path.join(tmpRoot, '测试任务/T1/测试案例/c1-new.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
+        const c1New = path.join(tmpRoot, '测试任务/T1/测试用例/c1-new.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
 
@@ -178,7 +178,7 @@ describe('pointCaseBindingStore', () => {
     it('removePathInBindings: 删除 point 时清理整条记录', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
 
@@ -191,7 +191,7 @@ describe('pointCaseBindingStore', () => {
     it('removePathInBindings: 删除 case 时从 cases 数组剔除', async () => {
         const store = await importStore();
         const p = path.join(tmpRoot, '测试任务/T1/测试大纲/a.md');
-        const c1 = path.join(tmpRoot, '测试任务/T1/测试案例/c1.yaml');
+        const c1 = path.join(tmpRoot, '测试任务/T1/测试用例/c1.yaml');
         fs.writeFileSync(p, ''); fs.writeFileSync(c1, '');
         await store.setPointCases(p, [c1]);
 

@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  providers/TestCaseProvider.ts
- *  「查看测试案例（线上）」Webview
+ *  「查看测试用例（线上）」Webview
  * ----------------------------------------------------------------------------
  *  职责：
  *    1. 提供「查询参数」初始化：
@@ -85,7 +85,7 @@ class QueryService {
             if (result.returnCode === 'SUC0000') {
                 return { success: true, data: result.body };
             }
-            if (result.returnCode === '2005' && result.errorMsg === '任务测试案例信息不存在') {
+            if (result.returnCode === '2005' && result.errorMsg === '任务测试用例信息不存在') {
                 return { success: true, endOfData: true };
             }
             return { success: false, error: result.errorMsg || '查询失败' };
@@ -104,7 +104,7 @@ class QueryService {
 }
 
 // ============================================
-// 测试案例 Webview Provider
+// 测试用例 Webview Provider
 // ============================================
 
 export class TestCaseProvider extends BaseWebviewProvider {
@@ -117,7 +117,7 @@ export class TestCaseProvider extends BaseWebviewProvider {
     }
 
     protected getPanelId(): string { return 'testcaseViewer'; }
-    protected getPanelTitle(): string { return '测试案例'; }
+    protected getPanelTitle(): string { return '测试用例'; }
     protected getViewColumn(): vscode.ViewColumn { return vscode.ViewColumn.Beside; }
     protected getHtmlPath(): vscode.Uri {
         return vscode.Uri.joinPath(this.extensionUri, 'media', 'pages', 'testcase', 'index.html');

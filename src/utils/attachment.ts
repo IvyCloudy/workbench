@@ -1,7 +1,7 @@
 /**
  * utils/attachment.ts
  * ----------------------------------------------------------------------------
- * 案例附件公共口径（扩展端）。
+ * 用例附件公共口径（扩展端）。
  *
  * 统一承载：
  *   - 禁止上传类型 / 单文件大小上限
@@ -10,7 +10,7 @@
  * 使用方：
  *   - services/http.ts：上传接口返回记录归一化
  *   - utils/pushDataMapper.ts：推送 payload 的 fileList 映射
- *   - preValidate/validators.ts：案例合法性校验
+ *   - preValidate/validators.ts：用例合法性校验
  *   - handlers/editorMessageHandlers.ts：上传前本地校验
  */
 import * as path from 'path';
@@ -32,11 +32,11 @@ export const FORBIDDEN_ATTACHMENT_EXTENSIONS: ReadonlySet<string> = new Set([
 
 /** 推送/存储口径一致的附件记录 */
 export interface AttachmentRecord {
-    /** 接口返回的 fileName（案例存储、界面展示与推送 payload 统一使用） */
+    /** 接口返回的 fileName（用例存储、界面展示与推送 payload 统一使用） */
     fileName: string;
     fileKey: string;
     fileSize: string;
-    /** 兼容读取旧案例中的 displayName；归一化输出时一律剔除 */
+    /** 兼容读取旧用例中的 displayName；归一化输出时一律剔除 */
     displayName?: string;
 }
 
@@ -117,7 +117,7 @@ export function normalizeAttachmentRecords(value: any): AttachmentRecord[] {
         const sizeBytes = Number(fileSizeText);
         const invalid = validateAttachmentCandidate(fileName, sizeBytes);
         if (invalid) throw new Error(`第 ${idx + 1} 个附件${invalid}`);
-        // 旧案例可能带 displayName；统一剔除，案例存储与界面展示都以 fileName 为准。
+        // 旧用例可能带 displayName；统一剔除，用例存储与界面展示都以 fileName 为准。
         return {
             fileName,
             fileKey,
@@ -126,7 +126,7 @@ export function normalizeAttachmentRecords(value: any): AttachmentRecord[] {
     });
 }
 
-/** 是否为案例附件字段名（排除 `file_list` 被通用对象数组明细表逻辑接管） */
+/** 是否为用例附件字段名（排除 `file_list` 被通用对象数组明细表逻辑接管） */
 export function isAttachmentFieldName(name: string): boolean {
     const key = String(name || '').trim().toLowerCase();
     return key === 'file_list'
@@ -136,7 +136,7 @@ export function isAttachmentFieldName(name: string): boolean {
         || key === '附件';
 }
 
-/** 从案例行读取附件字段（YAML `file_list` / CSV「附件」），与解析器共用同一套字段别名口径。 */
+/** 从用例行读取附件字段（YAML `file_list` / CSV「附件」），与解析器共用同一套字段别名口径。 */
 export function readAttachmentField(row: any): any {
     if (!row || typeof row !== 'object') return undefined;
     // 常用字段优先，保证跨格式稳定；其余别名统一交给 isAttachmentFieldName 判定，避免漏读漏校验。

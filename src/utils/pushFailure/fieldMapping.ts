@@ -90,7 +90,7 @@ export function fieldLevelOf(field: PushInterfaceField): PushFieldLevel {
 
 /**
  * 接口字段 → 别名（中英文，后端报错可能用任一种）。
- * 顺序即优先级：把含"案例"前缀、更具体的短语排在前面，避免被通用别名抢先。
+ * 顺序即优先级：把含"用例"前缀、更具体的短语排在前面，避免被通用别名抢先。
  */
 const INTERFACE_FIELD_ALIASES: Array<{ field: PushInterfaceField; aliases: RegExp }> = [
     // ──── 接口级公共参数（优先匹配） ────
@@ -99,26 +99,26 @@ const INTERFACE_FIELD_ALIASES: Array<{ field: PushInterfaceField; aliases: RegEx
     { field: 'artifactId',     aliases: /artifactId|artifact_id|产出物\s*[Ii][dD]|产出物/ },
     { field: 'designer',       aliases: /designer|设计人/ },
     // ──── caseList[] 行级字段 ────
-    { field: 'sourceId',       aliases: /sourceId|testcase_id|testCaseId|案例来源\s*[Ii][dD]|案例唯一标识|案例标识|案例\s*id|案例ID|案例已存在/ },
-    { field: 'sourcePlatform', aliases: /sourcePlatform|source_platform|案例来源平台|案例来源(?![\s]*[Ii][dD])|来源平台/ },
-    { field: 'testCasePath',   aliases: /testCasePath|案例路径|案例\s*path|路径/ },
-    { field: 'testCaseName',   aliases: /testCaseName|案例名称|案例\s*name|名称/ },
-    { field: 'testCaseDes',    aliases: /testCaseDes|案例描述/ },
+    { field: 'sourceId',       aliases: /sourceId|testcase_id|testCaseId|[案用]例来源\s*[Ii][dD]|用例唯一标识|用例标识|用例\s*id|用例ID|用例已存在/ },
+    { field: 'sourcePlatform', aliases: /sourcePlatform|source_platform|用例来源平台|用例来源(?![\s]*[Ii][dD])|来源平台/ },
+    { field: 'testCasePath',   aliases: /testCasePath|用例路径|用例\s*path|路径/ },
+    { field: 'testCaseName',   aliases: /testCaseName|用例名称|用例\s*name|名称/ },
+    { field: 'testCaseDes',    aliases: /testCaseDes|用例描述/ },
     { field: 'stepSeq',        aliases: /数量不一致|步骤描述与预期结果/ },
     { field: 'description',    aliases: /description|步骤描述|步骤/ },
     { field: 'expected',       aliases: /expected|预期结果|预期|检查点/ },
     { field: 'priority',       aliases: /priority|优先级/ },
-    { field: 'type',           aliases: /\btype\b|案例类型/ },
+    { field: 'type',           aliases: /\btype\b|用例类型/ },
     { field: 'preCondition',   aliases: /preCondition|前置条件/ },
-    { field: 'keyFlag',        aliases: /keyFlag|key_flag|关键案例/ },
+    { field: 'keyFlag',        aliases: /keyFlag|key_flag|关键用例/ },
     { field: 'projectDes',     aliases: /projectDes|project_des|项目说明/ },
     { field: 'planExecNum',    aliases: /planExecNum|plan_exec_num|计划执行次数/ },
     { field: 'testType',       aliases: /testType|默认执行方式|执行方式/ },
-    { field: 'caseInfo',       aliases: /案例信息/ },
+    { field: 'caseInfo',       aliases: /用例信息/ },
     { field: 'testPoint',      aliases: /测试要点/ },
     { field: 'fileList',       aliases: /fileList|file_list|附件/ },
     // ──── 冷门资源字段 ────
-    { field: 'caseLib',       aliases: /用例库|案例库|caseLib|case_lib/ },
+    { field: 'caseLib',       aliases: /用例库|用例库|caseLib|case_lib/ },
     { field: 'tag',           aliases: /标签|tag\b|tags/ },
     { field: 'module',        aliases: /模块|module|moduleId|module_id/ },
     { field: 'env',           aliases: /环境|env\b|environment|运行环境|测试环境/ },

@@ -194,7 +194,7 @@ export function containsTestCaseId(
 /**
  * 判断文件原始内容是否为空白（空文件 / 全空白），用于「打开入口决策」门控：
  * 仅当文件为空 / 全空白时才重定向到文本编辑器；非空白的普通数据文件（即便缺 testcase_id）
- * 一律放行由案例编辑器打开并补全主键列。
+ * 一律放行由用例编辑器打开并补全主键列。
  */
 export function isBlankFileContent(content: string | undefined | null): boolean {
     return !content || content.trim() === '';

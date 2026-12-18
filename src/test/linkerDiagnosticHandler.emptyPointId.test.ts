@@ -1,8 +1,8 @@
 /**
- * linkerDiagnosticHandler · pointId 为空的测试要点也支持查看关联案例
+ * linkerDiagnosticHandler · pointId 为空的测试要点也支持查看关联用例
  * ----------------------------------------------------------------------------
  * 验证：md 表格中「序号/编号」列为空时，测试要点不再被丢弃，而是以测试点名称兜底
- *   进入 pointList，并凭借 pointPath 参与 path 匹配（type=2），从而可查看关联案例。
+ *   进入 pointList，并凭借 pointPath 参与 path 匹配（type=2），从而可查看关联用例。
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
@@ -24,7 +24,7 @@ function mdContent(funcLine: string, rows: string[]): string {
     ].join('\n');
 }
 
-describe('linkerDiagnosticHandler · pointId 为空的测试要点也支持查看关联案例', () => {
+describe('linkerDiagnosticHandler · pointId 为空的测试要点也支持查看关联用例', () => {
     beforeAll(() => {
         fs.mkdirSync(TMP_DIR, { recursive: true });
     });
@@ -50,13 +50,13 @@ describe('linkerDiagnosticHandler · pointId 为空的测试要点也支持查�
         expect(emptyOne.pointPath).toBe('账户中心/登录模块/账号登录');
     });
 
-    it('pointId 为空也能通过 path 匹配案例（type=2）查看关联案例', async () => {
+    it('pointId 为空也能通过 path 匹配用例（type=2）查看关联用例', async () => {
         const mdPath = path.join(TMP_DIR, 'emptyPid2.md');
         const yamlPath = path.join(TMP_DIR, 'case.yaml');
         fs.writeFileSync(mdPath, mdContent('功能条目：账户中心/登录模块', ['|  | 账号登录 |']), 'utf-8');
         fs.writeFileSync(yamlPath, [
             '- testcase_id: TC-001',
-            '  name: 账号登录案例',
+            '  name: 账号登录用例',
             '  path: 账户中心/登录模块/账号登录',
         ].join('\n'), 'utf-8');
 

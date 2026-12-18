@@ -113,7 +113,7 @@ async function handleTelemetry(msg: any, _ctx: EditorMsgCtx): Promise<void> {
     TelemetryService.sendTelemetryEvent(eventName, properties);
 }
 
-/** ============ 案例附件上传 ============ */
+/** ============ 用例附件上传 ============ */
 
 function postAttachmentFrame(ctx: EditorMsgCtx, type: string, payload: Record<string, any>): void {
     ctx.webviewPanel.webview.postMessage({ type, ...payload });
@@ -121,7 +121,7 @@ function postAttachmentFrame(ctx: EditorMsgCtx, type: string, payload: Record<st
 
 /**
  * 逐文件上传附件并回传进度 / 结果。
- * 成功项写入案例由 webview 负责；扩展端只负责上传与返回归一化后的记录。
+ * 成功项写入用例由 webview 负责；扩展端只负责上传与返回归一化后的记录。
  */
 async function runAttachmentUploads(
     filePaths: string[],
@@ -152,7 +152,7 @@ async function runAttachmentUploads(
         }
         try {
             const record = await uploadAttachmentFile(filePath);
-            // 案例存储与界面展示统一使用 fileName，不额外写 displayName。
+            // 用例存储与界面展示统一使用 fileName，不额外写 displayName。
             items.push(record);
             postAttachmentFrame(ctx, 'attachmentUploadProgress', {
                 requestId, current: i + 1, total, fileName, status: 'success',
@@ -340,8 +340,8 @@ async function handleSave(msg: any, ctx: EditorMsgCtx): Promise<void> {
     //     需要 forceReparse 重算 session.isCaseFile，使下一帧携带正确的 isCaseFile；
     //   - 普通内容编辑（改值/增删行等）不影响 testcase_id 存在性，isCaseFile 必然不变，复用缓存、不重解析，
     //     避免大文件每次保存都重读磁盘+差异比对（保存是高频操作，逐单元格编辑即触发 saveFile）。
-    // 否则非案例文件插入 testcase_id 列保存后，webview 收到的仍是旧 isCaseFile=false，
-    // 案例功能不会自动放开，必须手动点刷新（reload）才会生效。
+    // 否则非用例文件插入 testcase_id 列保存后，webview 收到的仍是旧 isCaseFile=false，
+    // 用例功能不会自动放开，必须手动点刷新（reload）才会生效。
     const _curHasTs = Array.isArray(msg.data.headers) && msg.data.headers.includes('testcase_id');
     const _needReparse = ctx.session.isCaseFile !== _curHasTs;
     ctx.pusher.push(_needReparse, 'saveHighlight');
@@ -366,10 +366,10 @@ async function handleSave(msg: any, ctx: EditorMsgCtx): Promise<void> {
 
 async function handlePushTestCase(msg: any, ctx: EditorMsgCtx): Promise<void> {
     if (!msg?.data) return;
-    // 非案例文件（不含 testcase_id）不提供推送，直接拒绝（webview 端已隐藏推送入口，此处为兜底）
+    // 非用例文件（不含 testcase_id）不提供推送，直接拒绝（webview 端已隐藏推送入口，此处为兜底）
     if (!ctx.session.isCaseFile) {
-        ctx.webviewPanel.webview.postMessage({ type: 'toast', text: '非案例文件，无法推送（请先添加 testcase_id 列）', level: 'warning' });
-        ctx.log('⚠ 非案例文件，拒绝推送 | filePath=', ctx.getFilePath());
+        ctx.webviewPanel.webview.postMessage({ type: 'toast', text: '非用例文件，无法推送（请先添加 testcase_id 列）', level: 'warning' });
+        ctx.log('⚠ 非用例文件，拒绝推送 | filePath=', ctx.getFilePath());
         return;
     }
     pushDiag(`[前端请求] 收到推送 | 前端下发行数=${Array.isArray(msg.data) ? msg.data.length : '非数组'} | pushIndexToRow长度=${Array.isArray(msg.pushIndexToRow) ? msg.pushIndexToRow.length : 0} | rowIndexMap键数=${msg.rowIndexMap && typeof msg.rowIndexMap === 'object' ? Object.keys(msg.rowIndexMap).length : 0} | filePath=${ctx.getFilePath()}`);
@@ -439,13 +439,13 @@ async function handleClearAllMarks(_msg: any, ctx: EditorMsgCtx): Promise<void> 
 }
 
 /**
- * 删除案例前的「线上预检」：调用删除确认接口，把需要用户二次确认的案例
+ * 删除用例前的「线上预检」：调用删除确认接口，把需要用户二次确认的用例
  * （type=2，存在执行/缺陷关联）明细回传前端，用于在确认弹窗内以表格展示。
  *
  * 设计要点：
  *   - 本接口仅用于**增强提示**，任何失败都不阻断删除：失败时回传 ok=false，
  *     前端降级为「不展示关联表格、按原有简单确认继续」，保证删除链路可用。
- *   - 只回传 type=2 的案例（需要确认的），type=1（允许删除）/ type=3（不存在）
+ *   - 只回传 type=2 的用例（需要确认的），type=1（允许删除）/ type=3（不存在）
  *     无需用户额外确认，不进表格。
  *
  * 消息契约：
@@ -456,15 +456,15 @@ async function handleClearAllMarks(_msg: any, ctx: EditorMsgCtx): Promise<void> 
  *                  errorMessage?: string }
  */
 async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
-    // 非案例文件（不含 testcase_id）删除不走线上逻辑：兜底拒绝。
-    // webview 端对未含 testcase_id 的行已走本地删除、且非案例文件强制本地删除（不发 TMS 消息），
-    // 此处为极端情况兜底，防止非案例文件误触发线上删除预检。
+    // 非用例文件（不含 testcase_id）删除不走线上逻辑：兜底拒绝。
+    // webview 端对未含 testcase_id 的行已走本地删除、且非用例文件强制本地删除（不发 TMS 消息），
+    // 此处为极端情况兜底，防止非用例文件误触发线上删除预检。
     if (!ctx.session.isCaseFile) {
         ctx.webviewPanel.webview.postMessage({
             type: 'confirmDeleteRowsResult', ok: false, items: [],
-            errorMessage: '非案例文件，删除仅本地执行，不走线上逻辑',
+            errorMessage: '非用例文件，删除仅本地执行，不走线上逻辑',
         });
-        ctx.log('⚠ 非案例文件，拒绝线上删除 | filePath=', ctx.getFilePath());
+        ctx.log('⚠ 非用例文件，拒绝线上删除 | filePath=', ctx.getFilePath());
         return;
     }
     const filePath = ctx.getFilePath();
@@ -472,7 +472,7 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
     if (tsIds.length === 0 || !ctx.extensionContext) {
         ctx.webviewPanel.webview.postMessage({
             type: 'confirmDeleteRowsResult', ok: false, items: [],
-            errorMessage: '无可确认的案例或未初始化',
+            errorMessage: '无可确认的用例或未初始化',
         });
         return;
     }
@@ -491,7 +491,7 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
             // 任务信息获取异常（非"未绑定"）：**阻断删除**并用插件封装的模态框告知用户，
             // 与下方「接口返回非成功码」「网络异常」分支行为保持一致 —— 避免前端
             // 在无校验结论的情况下继续走简单确认弹窗，导致"两个弹窗同框"的体验问题。
-            // 文案与「案例文件删除」路径（workspaceListeners 中 did 阶段决策链路）保持一致
+            // 文案与「用例文件删除」路径（workspaceListeners 中 did 阶段决策链路）保持一致
         const _errTxt = t.errorMessage || '获取任务信息失败';
             // 先 postMessage 通知前端清理 pending 态，再弹 modal（避免竞态）
             ctx.webviewPanel.webview.postMessage({
@@ -510,8 +510,8 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
         if (resp.returnCode !== 'SUC0000') {
             // 删除确认接口返回非成功码：**阻断删除**，并用插件封装的模态框告知用户。
             //
-            // 与「案例文件删除」路径（workspaceListeners 中 did 阶段决策链路）保持行为一致：
-            // 校验未通过即中止，不允许用户在无校验结论的情况下继续删除线上案例。
+            // 与「用例文件删除」路径（workspaceListeners 中 did 阶段决策链路）保持行为一致：
+            // 校验未通过即中止，不允许用户在无校验结论的情况下继续删除线上用例。
             //
             // 弹窗选型：用 showModal（插件封装的独立/内嵌 webview 模态框，带「确定」按钮、
             // 需用户主动关闭）而非 notifyPrecheckFailure（2 秒自动消失的 toast）——
@@ -520,7 +520,7 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
             // blocked:true 通知前端「不要继续删除」，并清理行的 pending（置灰+划线）态。
             // 错误信息只用后端 errorMsg（无则用占位文案），**不与 returnCode 拼接** ——
             // 弹窗已有独立的「返回码：xxx」行，拼接会导致 returnCode 重复出现两次。
-            // 与「案例文件删除」路径（workspaceListeners）的文案口径保持一致。
+            // 与「用例文件删除」路径（workspaceListeners）的文案口径保持一致。
         const _errTxt = resp.errorMsg || '请稍后重试或联系管理员';
             // 先 postMessage 通知前端清理 pending 态，再弹 modal（避免竞态）
             ctx.webviewPanel.webview.postMessage({
@@ -535,7 +535,7 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
             );
             return;
         }
-        // 只取 type=2（需要确认后删除）的案例，映射为前端表格所需字段
+        // 只取 type=2（需要确认后删除）的用例，映射为前端表格所需字段
         const raw: any[] = Array.isArray(resp.body) ? resp.body : [];
         const items = raw
             .filter((it: any) => Number(it?.type) === 2)
@@ -552,9 +552,9 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
                 }));
             })
             .filter((it: any) => !!it.sourceId);
-        // 精确统计「本次实际会同步删除到 TMS 平台的案例数」：type=1（允许直接删除）
+        // 精确统计「本次实际会同步删除到 TMS 平台的用例数」：type=1（允许直接删除）
         // + type=2（需要确认后删除）合计。type=3（线上不存在）不计入。
-        // 与「案例文件删除」路径（messageExtras.buildDeleteConfirmHtml 中的 caseCount）
+        // 与「用例文件删除」路径（messageExtras.buildDeleteConfirmHtml 中的 caseCount）
         // 口径保持一致——首段红色大数字必须严格等于「点确定后真正会调用 TMS 删除接口的行数」，
         // 而不是本次勾选行数（tsIds.length），后者会把本地新增行/线上已不存在的行错误计入。
         const onlineDeleteCount = raw
@@ -567,15 +567,15 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
                 // 有 data 数组则按 data 行数累加；否则按一条 sourceId 计一行（兼容后端可能的两种返回结构）
                 return sum + (list ? list.length : 1);
             }, 0);
-        // 确认接口仅返回 type=3（案例从未推送过 TMS，无任何线上记录/关联）→ 无需展示
-        // 案例确认界面，前端直接执行删除，删除结果界面照常展示。
+        // 确认接口仅返回 type=3（用例从未推送过 TMS，无任何线上记录/关联）→ 无需展示
+        // 用例确认界面，前端直接执行删除，删除结果界面照常展示。
         const allType3 = raw.length > 0 && raw.every((it: any) => Number(it?.type) === 3);
         ctx.webviewPanel.webview.postMessage({
             type: 'confirmDeleteRowsResult', ok: true, items, onlineDeleteCount, skipConfirm: allType3,
         });
     } catch (err: any) {
         // 预检异常（网络 / 解析 / 后端 5xx）：同样**阻断删除**并弹插件封装的模态框，
-        // 与案例文件删除路径行为一致（见 handleConfirmDeleteRows 内非成功码分支的说明）。
+        // 与用例文件删除路径行为一致（见 handleConfirmDeleteRows 内非成功码分支的说明）。
         const _errTxt = String(err?.message || err || '删除确认接口调用失败');
         // 先 postMessage 通知前端清理 pending 态，再弹 modal（避免竞态）
         ctx.webviewPanel.webview.postMessage({
@@ -601,9 +601,9 @@ async function handleConfirmDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<voi
 async function handleRunFormatValidation(_msg: any, ctx: EditorMsgCtx): Promise<void> {
     const filePath = ctx.getFilePath();
     ctx.log('📨 runFormatValidation from webview');
-    // 非案例文件（不含 testcase_id）无需格式校验，直接拒绝（webview 端已隐藏入口，此处为兜底）
+    // 非用例文件（不含 testcase_id）无需格式校验，直接拒绝（webview 端已隐藏入口，此处为兜底）
     if (!ctx.session.isCaseFile) {
-        ctx.webviewPanel.webview.postMessage({ type: 'toast', text: '非案例文件，无需格式校验', level: 'info' });
+        ctx.webviewPanel.webview.postMessage({ type: 'toast', text: '非用例文件，无需格式校验', level: 'info' });
         return;
     }
     // 非 csv/yaml/json 文件（理论上不会出现在本编辑器，但兜底避免静默无响应）
@@ -682,11 +682,11 @@ async function handleDeleteRowsLocalOnly(msg: any, ctx: EditorMsgCtx): Promise<v
  * 通过 postMessage 上报，本 handler 直接调用线上删除接口并弹窗反馈。
  */
 async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
-    // 非案例文件（不含 testcase_id）删除不走线上逻辑：兜底拒绝。
-    // webview 端对未含 testcase_id 的行已走本地删除、且非案例文件强制本地删除（不向本 handler 发 TMS 删除），
-    // 此处为极端情况兜底，防止非案例文件误触发线上删除。
+    // 非用例文件（不含 testcase_id）删除不走线上逻辑：兜底拒绝。
+    // webview 端对未含 testcase_id 的行已走本地删除、且非用例文件强制本地删除（不向本 handler 发 TMS 删除），
+    // 此处为极端情况兜底，防止非用例文件误触发线上删除。
     if (!ctx.session.isCaseFile) {
-        ctx.log('⚠ 非案例文件，拒绝线上删除 | filePath=', ctx.getFilePath());
+        ctx.log('⚠ 非用例文件，拒绝线上删除 | filePath=', ctx.getFilePath());
         return;
     }
     const filePath = ctx.getFilePath();
@@ -700,10 +700,10 @@ async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
         // 没有可同步的已推送行（例如删除的是未推送行），无需调接口
         return;
     }
-    // 埋点：编辑器内删除案例「发起」事件（无论最终是否同步、是否成功都上报，
-    // 用于观测"用户在编辑器里触发了删除案例"这一动作本身，与后续
+    // 埋点：编辑器内删除用例「发起」事件（无论最终是否同步、是否成功都上报，
+    // 用于观测"用户在编辑器里触发了删除用例"这一动作本身，与后续
     // editor.deleteRows.synced / .error 形成"发起→结果"闭环）。
-    // 携带本次删除的 testcase_id 列表与测试任务信息，便于线上按任务/案例维度归因。
+    // 携带本次删除的 testcase_id 列表与测试任务信息，便于线上按任务/用例维度归因。
     let taskTestTaskNo = '';
     let taskSubTestTaskId = '';
     try {
@@ -720,7 +720,7 @@ async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
         artifactId: path.basename(filePath || ''),
         testTaskNo: taskTestTaskNo,
         subTestTaskId: taskSubTestTaskId,
-        // MBT 案例线上 sourceId 已去前缀，埋点按线上 ID 归因同样去前缀
+        // MBT 用例线上 sourceId 已去前缀，埋点按线上 ID 归因同样去前缀
         testcaseIds: tsIds.map(normalizeSourceId).join('|'),
     });
     try {
@@ -768,7 +768,7 @@ async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
             postDeleteRowsResult(panel, result);
         } catch (_e) { /* ignore */ }
 
-        // 弹删除结果弹窗（在当前案例编辑器内嵌 modal，同款样式；见 05f-delete-result.js）
+        // 弹删除结果弹窗（在当前用例编辑器内嵌 modal，同款样式；见 05f-delete-result.js）
         try {
             const failures: PushFailure[] = buildDeleteFailures(result)
                 .map(f => ({ ...f, rowIndex: tsIdToPostRowIndex.get(f.tsId) }))
@@ -793,7 +793,7 @@ async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
         } catch (_e) { /* ignore */ }
 
         TelemetryService.sendTelemetryEvent('editor.deleteRows.synced', {
-            // 已删除案例 testcase_id 明细 + 文件路径（与全场景埋点字段命名保持一致，统一由 syncDeletedResultTelemetryProps 构造）
+            // 已删除用例 testcase_id 明细 + 文件路径（与全场景埋点字段命名保持一致，统一由 syncDeletedResultTelemetryProps 构造）
             ...syncDeletedResultTelemetryProps(result, filePath),
             localOnly: result.localOnly ? 'true' : 'false',
         });
@@ -823,13 +823,13 @@ async function handleDeleteRows(msg: any, ctx: EditorMsgCtx): Promise<void> {
         // 用插件封装的模态框告知用户（前端 applyDeleteRowsResult 只在表格内标记失败行、
         // 不弹窗，因此此处是唯一的用户提示入口）。
         // 改用 showModal 而非 vscode.window.showErrorMessage，
-        // 保证与「案例文件删除」等其余插件弹窗样式一致。
+        // 保证与「用例文件删除」等其余插件弹窗样式一致。
         const _errText = String(err?.message || err || '删除接口调用异常');
         showModal(
             ctx.webviewPanel,
             'error',
-            '删除案例同步失败',
-            `因接口异常，${tsIds.length} 条案例仍保留在 TMS 平台，本地表格已恢复。请检查网络后重试或联系管理员。\n\n错误信息：${_errText}`,
+            '删除用例同步失败',
+            `因接口异常，${tsIds.length} 条用例仍保留在 TMS 平台，本地表格已恢复。请检查网络后重试或联系管理员。\n\n错误信息：${_errText}`,
         );
     }
 }

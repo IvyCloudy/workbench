@@ -1,7 +1,7 @@
 /**
- * pointCaseLinker · 案例 path 字段用反斜杠 \ 作分隔符的兼容验证
+ * pointCaseLinker · 用例 path 字段用反斜杠 \ 作分隔符的兼容验证
  * ----------------------------------------------------------------------------
- * 验证：案例记录 path 字段即使写成 Windows 风格的反斜杠（账户中心\登录模块\账号登录），
+ * 验证：用例记录 path 字段即使写成 Windows 风格的反斜杠（账户中心\登录模块\账号登录），
  *   - 匹配侧 normalizePointPath 将其转 /，可与 md 侧 pointPath 精确命中 type=1
  *   - 落库的 casePath 也归一化为「/ 分隔、无首尾斜杠」标准形式，与 md 侧展示一致
  */
@@ -30,13 +30,13 @@ function mdContent(): string {
 function yamlContent(casePath: string): string {
     return [
         '- testcase_id: TC-001',
-        '  name: 账号登录案例',
+        '  name: 账号登录用例',
         '  parent_id: LGN-001',
         `  path: ${casePath}`,
     ].join('\n');
 }
 
-describe('pointCaseLinker · 案例 path 反斜杠兼容', () => {
+describe('pointCaseLinker · 用例 path 反斜杠兼容', () => {
     beforeAll(() => {
         fs.mkdirSync(TMP_DIR, { recursive: true });
     });
@@ -47,11 +47,11 @@ describe('pointCaseLinker · 案例 path 反斜杠兼容', () => {
         } catch { /* ignore */ }
     });
 
-    it('案例 path 用 \\ 分隔 → type=1 命中且 casePath 归一化为 /', async () => {
+    it('用例 path 用 \\ 分隔 → type=1 命中且 casePath 归一化为 /', async () => {
         const mdPath = path.join(TMP_DIR, 'point.md');
         const yamlPath = path.join(TMP_DIR, 'case.yaml');
         fs.writeFileSync(mdPath, mdContent(), 'utf-8');
-        // 案例 path 故意用反斜杠
+        // 用例 path 故意用反斜杠
         fs.writeFileSync(yamlPath, yamlContent('账户中心\\登录模块\\账号登录'), 'utf-8');
 
         const pointList = await parseMdToPointListSilent(mdPath);
@@ -68,7 +68,7 @@ describe('pointCaseLinker · 案例 path 反斜杠兼容', () => {
         expect(item.casePath).toBe(EXPECT_PATH);         // 落库也归一化，无反斜杠
     });
 
-    it('案例 path 用 \\ 且尾部多余 \\ → 与标准 / 写法命中同一结果', async () => {
+    it('用例 path 用 \\ 且尾部多余 \\ → 与标准 / 写法命中同一结果', async () => {
         const mdPath = path.join(TMP_DIR, 'point2.md');
         const yamlA = path.join(TMP_DIR, 'caseA.yaml');
         const yamlB = path.join(TMP_DIR, 'caseB.yaml');

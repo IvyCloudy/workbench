@@ -103,12 +103,12 @@ export async function validateFileForPush(
     const { failuresByKind } = runValidators(sourceRows, i => i + 1);
     if (fileLevelFailures.length > 0) failuresByKind['missingColumn'] = fileLevelFailures;
 
-    // 案例路径合法性校验：只判定非空 path，接口异常时跳过
+    // 用例路径合法性校验：只判定非空 path，接口异常时跳过
     let pathFailures: PushFailureItem[] = [];
     try {
         pathFailures = await collectPathFailuresForFile(filePath, sourceRows, i => i + 1);
     } catch (e: any) {
-        console.warn('[批量前置校验] 案例路径校验异常，跳过:', e?.message || e);
+        console.warn('[批量前置校验] 用例路径校验异常，跳过:', e?.message || e);
     }
     failuresByKind['pathInvalid'] = pathFailures;
 

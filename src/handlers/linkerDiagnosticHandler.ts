@@ -1,9 +1,9 @@
 /**
  * ============================================================================
  *  linkerDiagnosticHandler.ts
- *  测试要点 ⇄ 测试案例 关联匹配 · 公共 API 集合
+ *  测试要点 ⇄ 测试用例 关联匹配 · 公共 API 集合
  * ----------------------------------------------------------------------------
- *  定位：业务级公共方法汇（严格 1:1 语义：一个测试要点文件最多绑定一个测试案例文件）：
+ *  定位：业务级公共方法汇（严格 1:1 语义：一个测试要点文件最多绑定一个测试用例文件）：
  *    ☆ getLinkedCasesByMdFile      业务级一站入口（1 要点文件进 → envelope 出）
  *    ☆ linkAndAggregateCases       匹配聚合纯函数（1 pointList + 1 case → envelope）
  *    ☆ parseMdToPointListSilent    md 静默解析
@@ -15,7 +15,7 @@
  *  同日合并到 diagnosticLinker，命令/埋点均已下线。
  *
  *  ⚠️ 缓存策略：底层引擎 LRU 用 filePath + mtimeMs + size 作为 key，
- *     文件保存后立即失效；如需查看编辑器内未保存的改动，请先保存要点/案例文件。
+ *     文件保存后立即失效；如需查看编辑器内未保存的改动，请先保存要点/用例文件。
  * ============================================================================
  */
 import * as path from 'path';
@@ -38,7 +38,7 @@ import {
 // 中文 CSV 表头兼容
 // ----------------------------------------------------------------------------
 // 现状：底层引擎按英文字段名（parent_id / path / testcase_id / name）取值；
-//       如果案例文件是「中文表头 CSV」（examples/case_example.csv 那类），
+//       如果用例文件是「中文表头 CSV」（examples/case_example.csv 那类），
 //       首行会是 `名称,路径,前置条件,...`，直接用英文字段取值全部为空 → 0 命中。
 // 兼容策略：在调引擎前探测首行表头，命中中文关键字段时，把 LinkOptions 的
 //       字段名指向对应中文键。中文 CSV 无 parent_id 字段，因此只能命中 type=2
@@ -46,12 +46,12 @@ import {
 // ============================================================================
 /** 中文 CSV 表头到引擎字段的映射：只覆盖 linker 需要的四个字段 */
 const CN_HEADER_ALIAS: Record<keyof Pick<LinkOptions, 'pathField' | 'caseNameField' | 'caseIdField' | 'parentIdField' | 'preconditionFields' | 'expectedFields'>, string[]> = {
-    // 名称 / 用例名 / 案例名
-    caseNameField: ['名称', '用例名称', '案例名称', '测试案例名称'],
+    // 名称 / 用例名 / 用例名
+    caseNameField: ['名称', '用例名称', '用例名称', '测试用例名称'],
     // 路径 / 用例路径
-    pathField: ['路径', '用例路径', '案例路径'],
-    // 用例编号 / 案例编号（testcase_id 保持英文名兼容原模板）
-    caseIdField: ['用例编号', '案例编号', 'testcase_id'],
+    pathField: ['路径', '用例路径', '用例路径'],
+    // 用例编号 / 用例编号（testcase_id 保持英文名兼容原模板）
+    caseIdField: ['用例编号', '用例编号', 'testcase_id'],
     // 中文模板通常无 parent_id，仅列出可能的中文别名兜底
     parentIdField: ['父点编号', '所属要点', 'parent_id'],
     // 前置条件（中文 CSV 列名）
@@ -60,7 +60,7 @@ const CN_HEADER_ALIAS: Record<keyof Pick<LinkOptions, 'pathField' | 'caseNameFie
     expectedFields: ['预期结果', '预期', 'expected', 'expectedResult'],
 };
 
-/** 探测案例文件是否为「中文表头 CSV」，返回可注入 LinkOptions 的字段名映射。
+/** 探测用例文件是否为「中文表头 CSV」，返回可注入 LinkOptions 的字段名映射。
  *  - 仅处理 .csv；yaml/json 由用户按约定使用英文字段（现状已支持）
  *  - 只读首行（<= 8KB），性能开销可忽略
  *  - 探测失败或非中文表头 → 返回 undefined，保持默认字段名
@@ -108,21 +108,21 @@ function detectCsvHeaderOptions(filePath: string): Partial<LinkOptions> | undefi
 // ----------------------------------------------------------------------------
 
 // ============================================================================
-// ★★★ 公共方法：查看关联案例（可被任意上层调用方复用） ★★★
+// ★★★ 公共方法：查看关联用例（可被任意上层调用方复用） ★★★
 // ----------------------------------------------------------------------------
 // 职责边界（保持纯净）：
 //   ✅ 只做「单文件匹配 + 聚合成约定格式」
 //   ❌ 不读绑定配置、不解析 md、不打 log、不弹 toast、不依赖 VSCode API
 //
-// 1:1 语义：一个测试要点 md 最多绑定一个测试案例文件，因此本函数只处理**单个**
-// 案例文件（filePath 为字符串）。若未来需要支持 N 个文件，请另加批量函数，
+// 1:1 语义：一个测试要点 md 最多绑定一个测试用例文件，因此本函数只处理**单个**
+// 用例文件（filePath 为字符串）。若未来需要支持 N 个文件，请另加批量函数，
 // 不要在此扩参数，避免语义漂移。
 // ============================================================================
 /**
- * 【公共方法】根据 pointList 与 单个案例文件路径，返回约定格式的关联结果。
+ * 【公共方法】根据 pointList 与 单个用例文件路径，返回约定格式的关联结果。
  *
  * @param pointList  测试要点列表（{ pointId, pointName, pointPath }[]）
- * @param filePath   测试案例文件绝对路径（.yaml/.yml/.json/.csv）
+ * @param filePath   测试用例文件绝对路径（.yaml/.yml/.json/.csv）
  * @returns          约定格式的 envelope：{ total, errorMsg, data, stats? }
  */
 export async function linkAndAggregateCases(
@@ -134,7 +134,7 @@ export async function linkAndAggregateCases(
         return { total: 0, errorMsg: '未传入任何测试要点', data: {} };
     }
     if (!filePath || typeof filePath !== 'string') {
-        return { total: 0, errorMsg: '未传入测试案例文件', data: {} };
+        return { total: 0, errorMsg: '未传入测试用例文件', data: {} };
     }
 
     // ---- 单文件匹配（针对中文表头 CSV 做字段名兼容） ----
@@ -183,12 +183,12 @@ export async function linkAndAggregateCases(
 // 内部流程：
 //   1. 校验 mdPath
 //   2. parseMdToPointListSilent(mdPath)  → pointList
-//   3. getCaseOfPoint(mdPath)            → 唯一绑定的案例文件绝对路径（1:1）
-//   4. 校验案例文件在磁盘上仍存在
+//   3. getCaseOfPoint(mdPath)            → 唯一绑定的用例文件绝对路径（1:1）
+//   4. 校验用例文件在磁盘上仍存在
 //   5. linkAndAggregateCases(pointList, casePath) → envelope
 // ============================================================================
 /**
- * 【推荐入口】根据测试要点 md 路径，获取其关联的测试案例（约定 envelope 格式）。
+ * 【推荐入口】根据测试要点 md 路径，获取其关联的测试用例（约定 envelope 格式）。
  *
  * @param mdPath   测试要点 .md 的绝对路径
  * @returns        约定 envelope：{ total, errorMsg, data, stats? }
@@ -196,8 +196,8 @@ export async function linkAndAggregateCases(
  * 错误场景（envelope.errorMsg 非空、total=0、data={}）：
  *   - mdPath 为空 / 非字符串
  *   - md 中未解析出任何测试点
- *   - 该 md 未绑定测试案例文件（提示用户去做绑定）
- *   - 绑定的案例文件已在磁盘缺失
+ *   - 该 md 未绑定测试用例文件（提示用户去做绑定）
+ *   - 绑定的用例文件已在磁盘缺失
  *   - 匹配过程抛错
  */
 export async function getLinkedCasesByMdFile(
@@ -253,23 +253,23 @@ export async function getLinkedCasesByMdFile(
         };
     }
 
-    // 3) 读绑定配置 → 唯一的案例文件绝对路径（1:1）
+    // 3) 读绑定配置 → 唯一的用例文件绝对路径（1:1）
     const casePath = getCaseOfPoint(mdPath);
     if (!casePath) {
         return {
             total: 0,
-            errorMsg: '当前测试要点尚未绑定测试案例，请选择文件右键绑定后再试',
+            errorMsg: '当前测试要点尚未绑定测试用例，请选择文件右键绑定后再试',
             data: {},
         };
     }
 
-    // 4) 校验案例文件在磁盘上仍存在
+    // 4) 校验用例文件在磁盘上仍存在
     try {
         if (!fs.existsSync(casePath) || !fs.statSync(casePath).isFile()) {
-            return { total: 0, errorMsg: '绑定的测试案例文件已缺失', data: {} };
+            return { total: 0, errorMsg: '绑定的测试用例文件已缺失', data: {} };
         }
     } catch {
-        return { total: 0, errorMsg: '绑定的测试案例文件已缺失', data: {} };
+        return { total: 0, errorMsg: '绑定的测试用例文件已缺失', data: {} };
     }
 
     // 5) 调用底层单文件匹配 + 聚合；xmind 侧的结构诊断信息随 envelope 一并回传
@@ -282,21 +282,21 @@ export async function getLinkedCasesByMdFile(
 // ============================================================================
 // 约定的出参类型
 // ============================================================================
-/** 每条命中案例（作为 data[pointKey] 中的元素） */
+/** 每条命中用例（作为 data[pointKey] 中的元素） */
 export interface LinkedCaseItem {
     testcase_id: string;
     caseName: string;
-    /** 案例记录中的 path 字段（功能条目/测试要点路径） */
+    /** 用例记录中的 path 字段（功能条目/测试要点路径） */
     casePath: string;
     caseDetail: string;
     type: 1 | 2 | 3;
-    /** 该案例所在的源文件绝对路径 */
+    /** 该用例所在的源文件绝对路径 */
     filePath: string;
 }
 
-/** 「查看关联案例」命令的整体出参包裹 */
+/** 「查看关联用例」命令的整体出参包裹 */
 export interface LinkedCasesEnvelope {
-    /** 命中的案例总条数（== matchedRecords） */
+    /** 命中的用例总条数（== matchedRecords） */
     total: number;
     /** 错误信息；无错时为空字符串 */
     errorMsg: string;
@@ -328,7 +328,7 @@ export interface LinkedCasesEnvelope {
  *      若找不到，则退化为文件名（去后缀）作为功能条目前缀。
  *   2. 找表格首行为「| 序号 | 测试点 | ... |」的表，取每行的前两列作为 pointId / pointName。
  *   3. 每行最终的 pointPath = 功能条目前缀 用 '/' 拼接 测试点名称，
- *      再整体归一化（兼容「功能条目尾部缺/或多/、用\」等写法，确保与案例侧 path 一致）。
+ *      再整体归一化（兼容「功能条目尾部缺/或多/、用\」等写法，确保与用例侧 path 一致）。
  */
 export async function parseMdToPointListSilent(mdPath: string): Promise<PointItem[]> {
     let text: string;
@@ -348,7 +348,7 @@ export async function parseMdToPointListSilent(mdPath: string): Promise<PointIte
     //   - 分隔符两侧多余空格
     // 统一交给 normalizePointPath 归一化为「/ 分隔、无首尾斜杠」的标准形式，
     // 与底层匹配引擎（buildIndex / matchCore）使用同一套规则，避免 md 侧与
-    // 案例侧出现「\ 对 /」「有无尾斜杠」的匹配不一致。
+    // 用例侧出现「\ 对 /」「有无尾斜杠」的匹配不一致。
     let funcPrefix = '';
     for (const line of lines) {
         const m = line.match(/功能条目\s*[:：]\s*(.+?)\s*$/);
@@ -381,13 +381,13 @@ export async function parseMdToPointListSilent(mdPath: string): Promise<PointIte
         // 仅当「测试点名称」为空才跳过；
         // pointId（序号/编号）为空时，用测试点名称兜底，保证「未填编号的测试要点」
         // 也能进入 pointList，并凭借 pointPath 参与 path 匹配（type=2），
-        // 从而支持「查看关联案例」。
+        // 从而支持「查看关联用例」。
         if (!pname) continue;
         const pointId = pid || pname;
         // pointPath = 功能条目前缀 用 '/' 拼接 测试点名称，整体归一化：
         //   - 兼容「功能条目尾部缺 /」→ 自动补 /；「尾部多 /」→ 折叠
         //   - 兼容「功能条目用 \」→ 统一转 /
-        //   - 与案例侧 path（如 深层功能/嵌套场景/登录鉴权）保持同构，type=1 精确命中
+        //   - 与用例侧 path（如 深层功能/嵌套场景/登录鉴权）保持同构，type=1 精确命中
         const pointPath = normalizePointPath(`${funcPrefix}/${pname}`);
         result.push({ pointId, pointName: pname, pointPath });
     }
@@ -397,8 +397,8 @@ export async function parseMdToPointListSilent(mdPath: string): Promise<PointIte
 // ============================================================================
 // 【抽屉】未绑定场景兜底扫描（当前未启用）
 // ----------------------------------------------------------------------------
-// ✅ 意图：当 md 未绑定测试案例时，能自动以目录约定发现案例文件，避免硬报错。
-// 🔒 当前策略：md 未绑定测试案例时直接短路提示用户去做绑定（业务团队认为显式绑定更可控）。
+// ✅ 意图：当 md 未绑定测试用例时，能自动以目录约定发现用例文件，避免硬报错。
+// 🔒 当前策略：md 未绑定测试用例时直接短路提示用户去做绑定（业务团队认为显式绑定更可控）。
 // 🎛️ 启用方式：在 getLinkedCasesByMdFile 里「未拿到绑定」分支中，用 locateCaseDir + collectCaseFiles
 //    置换直接返回错误 envelope 即可。下方两个函数已设计成纯函数，无副作用、无需预初始化，
 //    兜底时不会与主链路衍生意外副作用。
@@ -406,18 +406,18 @@ export async function parseMdToPointListSilent(mdPath: string): Promise<PointIte
 // ============================================================================
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function locateCaseDir(mdPath: string): string | null {
-    // 优先规则：如果 md 所在目录名叫「测试大纲」，则同级找「测试案例」
+    // 优先规则：如果 md 所在目录名叫「测试大纲」，则同级找「测试用例」
     let dir = path.dirname(mdPath);
     for (let i = 0; i < 6; i++) {
         const parent = path.dirname(dir);
         // 情况1：dir 本身就是「测试大纲/xxx/...」向上走到「测试大纲」层
         if (path.basename(dir) === '测试大纲') {
-            const candidate = path.join(parent, '测试案例');
+            const candidate = path.join(parent, '测试用例');
             if (fs.existsSync(candidate)) return candidate;
         }
-        // 情况2：当前层的兄弟目录里存在「测试案例」
+        // 情况2：当前层的兄弟目录里存在「测试用例」
         try {
-            const siblingCase = path.join(parent, '测试案例');
+            const siblingCase = path.join(parent, '测试用例');
             if (fs.existsSync(siblingCase) && fs.statSync(siblingCase).isDirectory()) {
                 return siblingCase;
             }

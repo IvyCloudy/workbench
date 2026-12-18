@@ -61,7 +61,7 @@ export function extractSampleRows(
             if (typeof rowIndex === 'number' && rowIndex > 0) {
                 sampleFailures.push({
                     tsId: TEMPLATE_EXAMPLE_TS_ID,
-                    reason: '为样例数据，不允许推送。请修改"案例唯一标识，不可修改"等占位字段为真实数据后再试',
+                    reason: '为样例数据，不允许推送。请修改"用例唯一标识，不可修改"等占位字段为真实数据后再试',
                     rowIndex,
                     category: 'sample',
                     field: 'sourceId',
@@ -219,8 +219,8 @@ export function buildFailureItems(
 
 export async function writeBackTestCaseNos(opts: WriteBackOptions): Promise<void> {
     if (!opts.successMappings || opts.successMappings.length === 0) return;
-    // 与 pointCaseDeleter 共用同一把 per-file 异步锁，避免"推送成功回写"与"删除案例"并发
-    // 覆盖同一案例文件（parse → mutate → save 三步链路互斥）。
+    // 与 pointCaseDeleter 共用同一把 per-file 异步锁，避免"推送成功回写"与"删除用例"并发
+    // 覆盖同一用例文件（parse → mutate → save 三步链路互斥）。
     return withFileLock(opts.filePath, () => writeBackTestCaseNosLocked(opts));
 }
 
@@ -260,7 +260,7 @@ async function writeBackTestCaseNosLocked(opts: WriteBackOptions): Promise<void>
             stackHead: stackHead(err),
         });
         try {
-            opts.hooks?.onWriteBackFailed?.(String(err?.message || err || '案例编号回写失败'));
+            opts.hooks?.onWriteBackFailed?.(String(err?.message || err || '用例编号回写失败'));
         } catch (_) { /* hook 抛错不影响主流程 */ }
     }
 }
@@ -584,9 +584,9 @@ export function handleUnexpectedError(
         costMs: String(Date.now() - ctx.pushStart),
     });
     try {
-        // 推送接口超时（90 秒）已包装为专属话术（以"推送案例超时"开头），
+        // 推送接口超时（90 秒）已包装为专属话术（以"推送用例超时"开头），
         // 直接展示，不再叠加"推送异常："前缀。
-        const isPushTimeout = /^推送案例超时/.test(errorMessage);
+        const isPushTimeout = /^推送用例超时/.test(errorMessage);
         const uiMsg = isPushTimeout ? errorMessage : `推送异常：${errorMessage}`;
         if (ctx.hooks.onUnexpectedError) ctx.hooks.onUnexpectedError(uiMsg);
         else ctx.hooks.onBackendError(uiMsg);

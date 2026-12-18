@@ -51,7 +51,7 @@ const TC_ID = `TC${HEX32}`;
 
 const okRow = () => ({
     [TS_ID_COLUMN]: TC_ID,
-    description: '正常案例',
+    description: '正常用例',
     steps: [{ operation: '点击', ui_expected: ['成功'] }],
     test_type: '手工',
     type: '功能点类',

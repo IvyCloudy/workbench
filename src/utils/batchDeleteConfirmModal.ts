@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  utils/batchDeleteConfirmModal.ts
- *  「批量删除案例·聚合确认」独立 webview 弹窗
+ *  「批量删除用例·聚合确认」独立 webview 弹窗
  * ----------------------------------------------------------------------------
  *  由 messageExtras.ts 拆分而来。仅承载 N≥2 的多文件批量删除路径：
  *    · BatchDeleteFileEntry            —— 每个文件的展示条目类型（含 hardDeleteOnly / localRowCount）
@@ -24,7 +24,7 @@ import type { DeleteConfirmItem } from './deleteConfirmModal';
  * 批量聚合确认弹窗中，单个文件的展示条目。
  *
  * 通过 `precheckError` 是否为空来区分两类文件：
- *   - precheckError 为空 → 预检通过，用户确认后会被删除；items 为 type=2 需要提示的关联案例
+ *   - precheckError 为空 → 预检通过，用户确认后会被删除；items 为 type=2 需要提示的关联用例
  *   - precheckError 非空 → 预检失败，用户即便点「确定删除」也会被跳过，本文件将保留原状
  */
 export interface BatchDeleteFileEntry {
@@ -33,23 +33,23 @@ export interface BatchDeleteFileEntry {
     /** 文件名（展示用） */
     fileName: string;
     /**
-     * 该文件下需线上删除的案例数（type=1+type=2 合计，即真正会调用 TMS 删除接口的行数）。
+     * 该文件下需线上删除的用例数（type=1+type=2 合计，即真正会调用 TMS 删除接口的行数）。
      * hardDeleteOnly=true 时该字段应为 0（因为该文件不涉及线上删除）。
      */
     caseCount: number;
     /**
-     * 该文件的总案例数（真实 testcase_id 行数，含 type=1/2/3）。用于在"同步 TMS 数"之外
-     * 补充展示文件总案例数，避免用户因只看到 TMS 子集而低估删除影响（totalCases > caseCount 时展示）。
+     * 该文件的总用例数（真实 testcase_id 行数，含 type=1/2/3）。用于在"同步 TMS 数"之外
+     * 补充展示文件总用例数，避免用户因只看到 TMS 子集而低估删除影响（totalCases > caseCount 时展示）。
      */
     totalCases?: number;
-    /** 该文件下 type=2 需要用户二次确认的关联案例明细（仅预检通过时有值） */
+    /** 该文件下 type=2 需要用户二次确认的关联用例明细（仅预检通过时有值） */
     items: DeleteConfirmItem[];
     /** 预检失败时的原因（非空表示该文件被跳过、不会删除） */
     precheckError?: string;
     /**
      * 是否仅本地删除（无 testcase_id 列 / 空文件 / 全部本地未推送）。
      * true 时不调用 TMS，仅删除本地文件；pane 内展示为「仅本地删除」，
-     * header 汇总的「同步删除 TMS 平台 N 条案例」也不会将其计入。
+     * header 汇总的「同步删除 TMS 平台 N 条用例」也不会将其计入。
      */
     hardDeleteOnly?: boolean;
     /** 本地行数（仅 hardDeleteOnly=true 时使用，用于 pane 内提示删除影响范围）。 */
@@ -61,8 +61,8 @@ export interface BatchDeleteFileEntry {
     unbound?: boolean;
     /**
      * 是否全部为 type=3（从未推送 TMS，平台已不存在）：true 时本文件仍展示在弹窗中
-     * （让用户看清"该文件已被包含、将直接清理本地"）；其案例平台侧已不存在，删除执行接口对这批 id 为无操作、仅做本地清理，
-     * 且 caseCount 计 0、不计入「同步 TMS 案例数」，也不归入 hardDeleteOnly 语义。
+     * （让用户看清"该文件已被包含、将直接清理本地"）；其用例平台侧已不存在，删除执行接口对这批 id 为无操作、仅做本地清理，
+     * 且 caseCount 计 0、不计入「同步 TMS 用例数」，也不归入 hardDeleteOnly 语义。
      */
     allType3?: boolean;
 }
@@ -95,19 +95,19 @@ function batchConfirmShellCss_(headerBg: string, color: string): string {
 }
 
 /**
- * 构建「批量删除案例·聚合确认」独立 webview 弹窗 HTML。
+ * 构建「批量删除用例·聚合确认」独立 webview 弹窗 HTML。
  *
  * 布局（自适应）：
  *   - 单文件（N=1）走 buildDeleteConfirmHtml / buildDeleteConfirmSimpleHtml，此函数不被触达。
  *   - 多文件（N≥2）走本函数，采用「纵向 Tab」布局（左栏 Tab 列表 + 右侧内容）：
- *     · 顶部：全局风险汇总卡片（重点关注的关联案例数 / 预检失败文件数）；
- *     · 左栏（160px）：纵向 Tab 列表，每个文件一行，携带图标 / 名称 / 关联案例徽章 / 未读圆点；
- *     · 右栏内容区（flex:1）：一次只显示当前 Tab 对应文件的详情（案例总数 + type=2 关联案例表 / 预检失败原因）；
+ *     · 顶部：全局风险汇总卡片（重点关注的关联用例数 / 预检失败文件数）；
+ *     · 左栏（160px）：纵向 Tab 列表，每个文件一行，携带图标 / 名称 / 关联用例徽章 / 未读圆点；
+ *     · 右栏内容区（flex:1）：一次只显示当前 Tab 对应文件的详情（用例总数 + type=2 关联用例表 / 预检失败原因）；
  *     · 底部：查看进度提示 + 倒计时确定按钮 + 拖拽 handle。
  *   - 弹窗允许用户从右下角手动拖拽调整宽度（720~1080px）和高度（400px~88vh）。
  *
  * 三重防误删约束：
- *   ① 风险置顶卡片：全局呈现"关联案例数 / 预检失败文件数"，避免用户漏看关键信息；
+ *   ① 风险置顶卡片：全局呈现"关联用例数 / 预检失败文件数"，避免用户漏看关键信息；
  *   ② 强制查看：所有可删除的 Tab 都被切换过（点击/键盘）才会启用确定按钮；
  *   ③ 倒计时按钮：满足强制查看后仍需等待 3 秒，防止下意识点确定。
  *
@@ -131,11 +131,11 @@ function buildBatchDeleteConfirmHtml(entries: BatchDeleteFileEntry[], nonCaseCou
     // 但既不占 TMS 同步口径，也不计入 hardDeleteOnly（其语义是"无 testcase_id"，与 type=3 不同）。
     const type3Only = ok.filter(e => !!e.allType3);
     // 累加口径：只统计 needTms 的 caseCount（真正会调 TMS 的行数），
-    // hardDeleteOnly 的本地行数（localRowCount）与 type=3 文件均不计入 header 的「同步删除 TMS X 条案例」。
+    // hardDeleteOnly 的本地行数（localRowCount）与 type=3 文件均不计入 header 的「同步删除 TMS X 条用例」。
     const totalCases = needTms.reduce((sum, e) => sum + (e.caseCount || 0), 0);
-    // 有执行/缺陷关联的案例总数（跨全部预检通过的文件汇总）
+    // 有执行/缺陷关联的用例总数（跨全部预检通过的文件汇总）
     const totalLinkedCases = ok.reduce((sum, e) => sum + (Array.isArray(e.items) ? e.items.length : 0), 0);
-    // 涉及到关联案例的文件数
+    // 涉及到关联用例的文件数
     const filesWithLinked = ok.filter(e => Array.isArray(e.items) && e.items.length > 0).length;
     const fileCount = entries.length;
     const okCount = ok.length;
@@ -148,7 +148,7 @@ function buildBatchDeleteConfirmHtml(entries: BatchDeleteFileEntry[], nonCaseCou
     // 倒计时秒数（可调）；okCount=0 时按钮直接 disabled，不进入倒计时
     const COUNTDOWN_SECS = 3;
 
-    // Tab 数据：按 entries 原顺序展示（预检失败 / 有关联案例 / 无关联案例不做排序）
+    // Tab 数据：按 entries 原顺序展示（预检失败 / 有关联用例 / 无关联用例不做排序）
     const tabsHtml = entries.map((e, idx) => {
         const isFail = !!e.precheckError;
         const isType3 = !isFail && !!e.allType3;
@@ -197,24 +197,24 @@ function buildBatchDeleteConfirmHtml(entries: BatchDeleteFileEntry[], nonCaseCou
                 + `</tr>`;
         }).join('');
         const table = items.length > 0
-            ? `<div class="xs-bd-tbl-hint">以下 <b>${items.length}</b> 条案例存在执行/缺陷关联（下表「执行」「缺陷」列，Y=存在，N=不存在）：</div>
+            ? `<div class="xs-bd-tbl-hint">以下 <b>${items.length}</b> 条用例存在执行/缺陷关联（下表「执行」「缺陷」列，Y=存在，N=不存在）：</div>
                <div class="xs-bd-tbl-wrap">
                    <table class="xs-dc-table">
 <thead><tr><th class="xs-dc-th-c xs-dc-th-idx" title="序号">#</th><th>编号</th><th>名称</th><th>来源</th><th class="xs-dc-th-c">执行</th><th class="xs-dc-th-c">缺陷</th></tr></thead>
                        <tbody>${rowsHtml}</tbody>
                    </table>
                </div>`
-            : `<div class="xs-bd-empty">该文件下无需二次确认的执行/缺陷关联案例。</div>`;
+            : `<div class="xs-bd-empty">该文件下无需二次确认的执行/缺陷关联用例。</div>`;
         // pane meta 文案：区分「同步 TMS」与「仅本地删除」两种语义，避免将本地行数当线上行数展示。
         const paneMeta = e.allType3
-            ? `<div class="xs-bd-pane-meta">该文件 <b class="xs-bd-count">${e.caseCount}</b> 条案例均未推送 TMS，删除将直接清理本地。</div>`
+            ? `<div class="xs-bd-pane-meta">该文件 <b class="xs-bd-count">${e.caseCount}</b> 条用例均未推送 TMS，删除将直接清理本地。</div>`
             : (e.unbound
-                ? `<div class="xs-bd-pane-meta">当前文件未绑定测试任务，删除将清理本地 <b class="xs-bd-count">${e.caseCount}</b> 条案例、不会同步删除 TMS 平台上的案例。</div>`
+                ? `<div class="xs-bd-pane-meta">当前文件未绑定测试任务，删除将清理本地 <b class="xs-bd-count">${e.caseCount}</b> 条用例、不会同步删除 TMS 平台上的用例。</div>`
                 : (e.hardDeleteOnly
                     ? `<div class="xs-bd-pane-meta">仅删除本地文件（共 <b class="xs-bd-count">${e.localRowCount || 0}</b> 行），不涉及 TMS 平台。</div>`
                     : (e.totalCases != null && e.totalCases > e.caseCount
-                        ? `<div class="xs-bd-pane-meta">删除本文件共 <b class="xs-bd-count">${e.totalCases}</b> 条案例，其中 <b class="xs-bd-count">${e.caseCount}</b> 条会一并删除 TMS 平台上的案例并解除执行与缺陷关联。</div>`
-                        : `<div class="xs-bd-pane-meta">删除本文件会一并删除 TMS 平台上的 <b class="xs-bd-count">${e.caseCount}</b> 条案例，并解除其执行与缺陷关联。</div>`)));
+                        ? `<div class="xs-bd-pane-meta">删除本文件共 <b class="xs-bd-count">${e.totalCases}</b> 条用例，其中 <b class="xs-bd-count">${e.caseCount}</b> 条会一并删除 TMS 平台上的用例并解除执行与缺陷关联。</div>`
+                        : `<div class="xs-bd-pane-meta">删除本文件会一并删除 TMS 平台上的 <b class="xs-bd-count">${e.caseCount}</b> 条用例，并解除其执行与缺陷关联。</div>`)));
         return `<div class="xs-bd-pane${idx === 0 ? ' xs-bd-pane-active' : ''}" role="tabpanel" data-idx="${idx}">
             <div class="xs-bd-file-path" title="${escapeHtml_(e.filePath || e.fileName)}">${escapeHtml_(e.filePath || e.fileName)}</div>
             ${paneMeta}
@@ -225,7 +225,7 @@ function buildBatchDeleteConfirmHtml(entries: BatchDeleteFileEntry[], nonCaseCou
     // 顶部风险汇总卡片
     const riskLines: string[] = [];
     if (totalLinkedCases > 0) {
-        riskLines.push(`共 <b>${filesWithLinked}</b> 个文件的 <b>${totalLinkedCases}</b> 条案例存在执行/缺陷关联，删除后关联将一并解除`);
+        riskLines.push(`共 <b>${filesWithLinked}</b> 个文件的 <b>${totalLinkedCases}</b> 条用例存在执行/缺陷关联，删除后关联将一并解除`);
     }
     // 风险卡片：新增「仅本地删除」提示（hardDeleteOnly>0 时展示）
     if (hardOnlyCount > 0) {
@@ -235,7 +235,7 @@ function buildBatchDeleteConfirmHtml(entries: BatchDeleteFileEntry[], nonCaseCou
         riskLines.push(`<b>${unboundCount}</b> 个文件未绑定测试任务，仅本地删除、不同步 TMS`);
     }
     if (type3OnlyCount > 0) {
-        riskLines.push(`<b>${type3OnlyCount}</b> 个文件所有案例均未推送 TMS，将直接清理本地`);
+        riskLines.push(`<b>${type3OnlyCount}</b> 个文件所有用例均未推送 TMS，将直接清理本地`);
     }
     if (failedCount > 0) {
         riskLines.push(`<b>${failedCount}</b> 个文件预检失败，将被跳过、不会删除`);
@@ -247,26 +247,26 @@ function buildBatchDeleteConfirmHtml(entries: BatchDeleteFileEntry[], nonCaseCou
            </div>`
         : '';
 
-    // F7 计数透明：非案例文件不进本弹窗列表，直接在 header 中对齐 VSCode 删除确认总数，
+    // F7 计数透明：非用例文件不进本弹窗列表，直接在 header 中对齐 VSCode 删除确认总数，
     // 避免"弹窗说 N 个、VSCode 说 M 个"的数字对不上（不再使用冗长的 note 横幅）。
-    // header 标题分段组装，按「需同步 TMS / 仅本地 / 未绑定 / 跳过 / 非案例」逐项拼接。
+    // header 标题分段组装，按「需同步 TMS / 仅本地 / 未绑定 / 跳过 / 非用例」逐项拼接。
     const headerParts: string[] = [];
-    if (needTmsCount > 0) headerParts.push(`${needTmsCount} 需同步 TMS·${totalCases} 案例`);
+    if (needTmsCount > 0) headerParts.push(`${needTmsCount} 需同步 TMS·${totalCases} 用例`);
     if (hardOnlyCount > 0) headerParts.push(`${hardOnlyCount} 仅本地`);
     if (unboundCount > 0) headerParts.push(`${unboundCount} 未绑定`);
     if (type3OnlyCount > 0) headerParts.push(`${type3OnlyCount} 未推送`);
     if (failedCount > 0) headerParts.push(`${failedCount} 跳过`);
-    if (nonCaseCount && nonCaseCount > 0) headerParts.push(`${nonCaseCount} 非案例已直接删除`);
+    if (nonCaseCount && nonCaseCount > 0) headerParts.push(`${nonCaseCount} 非用例已直接删除`);
     const headerSuffix = headerParts.length > 0 ? `（${headerParts.join(' / ')}）` : '';
     const headerTotal = fileCount + (nonCaseCount && nonCaseCount > 0 ? nonCaseCount : 0);
-    const headerTitleHtml = `删除案例 — 共 ${headerTotal} 个文件${headerSuffix}`;
+    const headerTitleHtml = `删除用例 — 共 ${headerTotal} 个文件${headerSuffix}`;
 
     return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>批量删除案例</title>
+<title>批量删除用例</title>
 <style>
 ${batchConfirmShellCss_(headerBg, color)}
     /* 覆盖 baseModalCss_ 中的 body 内边距/滚动约束，让主体走自定义 flex 布局 */
@@ -502,21 +502,21 @@ export function buildLocalOnlyBatchConfirmHtml(entries: BatchDeleteFileEntry[], 
 
     const riskLines: string[] = [];
     if (unboundCount > 0) {
-        riskLines.push(`下方清单中 <b>${unboundCount}</b> 个案例文件未绑定测试任务`);
+        riskLines.push(`下方清单中 <b>${unboundCount}</b> 个用例文件未绑定测试任务`);
     }
     if (hardOnlyCount > 0) {
-        riskLines.push(`下方清单中 <b>${hardOnlyCount}</b> 个案例文件为本地专属（无 TMS 记录）`);
+        riskLines.push(`下方清单中 <b>${hardOnlyCount}</b> 个用例文件为本地专属（无 TMS 记录）`);
     }
     if (type3Count > 0) {
-        riskLines.push(`下方清单中 <b>${type3Count}</b> 个案例文件均未推送至 TMS 平台`);
+        riskLines.push(`下方清单中 <b>${type3Count}</b> 个用例文件均未推送至 TMS 平台`);
     }
-    // F7 计数透明：非案例文件已按普通文件直接删除，不进本弹窗清单；
-    // header 总数对齐 VSCode 删除确认数（案例文件数 + 非案例文件数），不再用冗长 note 横幅。
+    // F7 计数透明：非用例文件已按普通文件直接删除，不进本弹窗清单；
+    // header 总数对齐 VSCode 删除确认数（用例文件数 + 非用例文件数），不再用冗长 note 横幅。
     // 子弹点只说明清单中文件的类别，统一的「本地删除 / 不同步 TMS / 不可恢复」后果由下方总数行承担，避免重复。
     const nonCase = nonCaseCount && nonCaseCount > 0 ? nonCaseCount : 0;
-    // 本地待删除案例/行数合计：unbound/type=3 用 caseCount（本地案例数），hardDeleteOnly 用 localRowCount（本地行数）
+    // 本地待删除用例/行数合计：unbound/type=3 用 caseCount（本地用例数），hardDeleteOnly 用 localRowCount（本地行数）
     const totalLocalCases = ok.reduce((sum, e) => sum + (e.hardDeleteOnly ? (e.localRowCount || 0) : (e.caseCount || 0)), 0);
-    const caseSuffix = totalLocalCases > 0 ? `、<b>${totalLocalCases}</b> 条案例` : '';
+    const caseSuffix = totalLocalCases > 0 ? `、<b>${totalLocalCases}</b> 条用例` : '';
     const riskCard = `<div class="xs-bd-risk xs-bd-risk-strong">
         <div class="xs-bd-risk-title">⚠ 谨慎操作</div>
         <ul class="xs-bd-risk-list">${riskLines.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -539,7 +539,7 @@ export function buildLocalOnlyBatchConfirmHtml(entries: BatchDeleteFileEntry[], 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>批量删除案例</title>
+<title>批量删除用例</title>
 <style>
 ${batchConfirmShellCss_(headerBg, color)}
     .xs-modal-body{flex:1;padding:0;min-height:60px;display:flex;flex-direction:column;gap:0}
@@ -559,7 +559,7 @@ ${batchConfirmShellCss_(headerBg, color)}
     <div class="xs-modal-dialog">
         <div class="xs-modal-header">
             <span class="xs-pr-icon">!</span>
-            <span class="xs-modal-title">删除案例 — 共 ${fileCount + nonCase} 个文件（仅本地删除${nonCase > 0 ? `，另有 ${nonCase} 个非案例文件已直接删除` : ''}）</span>
+            <span class="xs-modal-title">删除用例 — 共 ${fileCount + nonCase} 个文件（仅本地删除${nonCase > 0 ? `，另有 ${nonCase} 个非用例文件已直接删除` : ''}）</span>
         </div>
         <div class="xs-modal-body">
             <div class="xs-bd-top">
@@ -568,7 +568,7 @@ ${batchConfirmShellCss_(headerBg, color)}
             ${fileListHtml}
         </div>
         <div class="xs-modal-footer">
-            <div class="xs-bd-footer-hint" id="hint">以下为待确认的本批案例文件，删除后不可恢复。</div>
+            <div class="xs-bd-footer-hint" id="hint">以下为待确认的本批用例文件，删除后不可恢复。</div>
             <button class="xs-btn" id="cancelBtn">取消</button>
             <button class="xs-btn xs-btn-p" id="okBtn" disabled>确定删除</button>
         </div>
@@ -628,7 +628,7 @@ ${batchConfirmShellCss_(headerBg, color)}
 }
 
 /**
- * 展示「批量删除案例·聚合确认」面板（编辑器活动列的 Webview Panel），
+ * 展示「批量删除用例·聚合确认」面板（编辑器活动列的 Webview Panel），
  * 返回 Promise 等待用户选择。
  *
  * 语义：
@@ -645,7 +645,7 @@ ${batchConfirmShellCss_(headerBg, color)}
  */
 export function showBatchDeleteConfirmModal(
     entries: BatchDeleteFileEntry[],
-    options?: { aggregated?: boolean; /** F7 计数透明：随批删除但不在本弹窗列出的非案例文件数，header 中对齐 VSCode 删除确认总数 */ nonCaseCount?: number },
+    options?: { aggregated?: boolean; /** F7 计数透明：随批删除但不在本弹窗列出的非用例文件数，header 中对齐 VSCode 删除确认总数 */ nonCaseCount?: number },
     token?: vscode.CancellationToken,
 ): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
@@ -653,7 +653,7 @@ export function showBatchDeleteConfirmModal(
         try {
             panel = vscode.window.createWebviewPanel(
                 'batchDeleteConfirmModal',
-                '批量删除案例确认',
+                '批量删除用例确认',
                 // 与「批量删除结果」汇总面板保持一致：落在当前编辑器活动列（Tab 区），
                 // 不再作为浮动 modal / 固定第一列面板呈现。
                 { viewColumn: vscode.ViewColumn.Active, preserveFocus: true },

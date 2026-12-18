@@ -1,7 +1,7 @@
 /**
  * pointCaseLinker · 路径比对时尾部斜杠兼容
  * ----------------------------------------------------------------------------
- * 验证：比对两侧（md 侧 pointPath vs 案例侧 path）任意一方带尾部斜杠、另一方不带，
+ * 验证：比对两侧（md 侧 pointPath vs 用例侧 path）任意一方带尾部斜杠、另一方不带，
  *   归一化后都应视为同一路径，兼容命中（type=1 / type=2）。
  *   依据：normalizePointPath 的 .replace(/^\/|\/$/g, '') 去除首尾斜杠。
  */
@@ -26,12 +26,12 @@ function mdContent(funcLine: string): string {
     ].join('\n');
 }
 
-// 案例 path 可带尾 / 或不带；parent_id 决定 type=1 / type=3
+// 用例 path 可带尾 / 或不带；parent_id 决定 type=1 / type=3
 function yamlContent(casePath: string, parentId?: string): string {
     const pidLine = parentId ? `  parent_id: ${parentId}` : '';
     return [
         '- testcase_id: TC-001',
-        '  name: 账号登录案例',
+        '  name: 账号登录用例',
         pidLine,
         `  path: ${casePath}`,
     ].join('\n');
@@ -48,12 +48,12 @@ describe('pointCaseLinker · 路径尾部斜杠比对兼容', () => {
         } catch { /* ignore */ }
     });
 
-    it('type=1：案例 path 带尾 /，md 无尾 / → 仍精确命中', async () => {
+    it('type=1：用例 path 带尾 /，md 无尾 / → 仍精确命中', async () => {
         const mdPath = path.join(TMP_DIR, 'p1.md');
         const yamlPath = path.join(TMP_DIR, 'c1.yaml');
         // md 功能条目无尾 /
         fs.writeFileSync(mdPath, mdContent('功能条目：账户中心/登录模块'), 'utf-8');
-        // 案例 path 带尾 /
+        // 用例 path 带尾 /
         fs.writeFileSync(yamlPath, yamlContent('账户中心/登录模块/账号登录/', 'LGN-001'), 'utf-8');
 
         const pointList = await parseMdToPointListSilent(mdPath);
@@ -65,12 +65,12 @@ describe('pointCaseLinker · 路径尾部斜杠比对兼容', () => {
         expect(item.casePath).toBe(EXPECT_PATH);
     });
 
-    it('type=1：案例 path 无尾 /，md 功能条目带尾 / → 仍精确命中', async () => {
+    it('type=1：用例 path 无尾 /，md 功能条目带尾 / → 仍精确命中', async () => {
         const mdPath = path.join(TMP_DIR, 'p2.md');
         const yamlPath = path.join(TMP_DIR, 'c2.yaml');
         // md 功能条目带尾 /
         fs.writeFileSync(mdPath, mdContent('功能条目：账户中心/登录模块/'), 'utf-8');
-        // 案例 path 无尾 /
+        // 用例 path 无尾 /
         fs.writeFileSync(yamlPath, yamlContent('账户中心/登录模块/账号登录', 'LGN-001'), 'utf-8');
 
         const pointList = await parseMdToPointListSilent(mdPath);

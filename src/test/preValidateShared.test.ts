@@ -26,15 +26,15 @@ beforeEach(() => {
 
 describe('validationSource · resolveTargetType', () => {
     it('合规目录下的 yaml / yml / csv / json 返回对应类型', () => {
-        expect(resolveTargetType('测试任务/T1/测试案例/a.yaml')).toBe('yaml');
-        expect(resolveTargetType('测试任务/T1/测试案例/a.yml')).toBe('yaml');
-        expect(resolveTargetType('测试任务/T1/测试案例/a.CSV')).toBe('csv');
-        expect(resolveTargetType('测试任务/T1/测试案例/a.json')).toBe('json');
+        expect(resolveTargetType('测试任务/T1/测试用例/a.yaml')).toBe('yaml');
+        expect(resolveTargetType('测试任务/T1/测试用例/a.yml')).toBe('yaml');
+        expect(resolveTargetType('测试任务/T1/测试用例/a.CSV')).toBe('csv');
+        expect(resolveTargetType('测试任务/T1/测试用例/a.json')).toBe('json');
     });
 
     it('不合规目录 / 不支持扩展名 → null', () => {
-        expect(resolveTargetType('其他目录/T1/测试案例/a.csv')).toBeNull();
-        expect(resolveTargetType('测试任务/T1/测试案例/a.txt')).toBeNull();
+        expect(resolveTargetType('其他目录/T1/测试用例/a.csv')).toBeNull();
+        expect(resolveTargetType('测试任务/T1/测试用例/a.txt')).toBeNull();
     });
 });
 

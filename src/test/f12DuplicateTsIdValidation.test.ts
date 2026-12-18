@@ -15,9 +15,9 @@ describe('F12 · 合法 testcase_id 重复校验', () => {
 
     it('重复合法 ID 的所有行均 error 阻断，并定位到 testcase_id 列', () => {
         const rows = [
-            { testcase_id: VALID_ID, name: '案例 A', path: '/p' },
-            { testcase_id: VALID_ID.toUpperCase(), name: '案例 B', path: '/p' },
-            { testcase_id: OTHER_ID, name: '案例 C', path: '/p' },
+            { testcase_id: VALID_ID, name: '用例 A', path: '/p' },
+            { testcase_id: VALID_ID.toUpperCase(), name: '用例 B', path: '/p' },
+            { testcase_id: OTHER_ID, name: '用例 C', path: '/p' },
         ];
         const { failuresByKind, droppedIndex } = runValidators(rows as any, idx);
 
@@ -34,11 +34,11 @@ describe('F12 · 合法 testcase_id 重复校验', () => {
 
     it('占位 / 空值 / 非法格式重复不叠加 duplicateTsId 失败', () => {
         const rows = [
-            { testcase_id: 'TESTCASE_ID', name: '案例 A', path: '/p' },
-            { testcase_id: 'TESTCASE_ID', name: '案例 B', path: '/p' },
-            { testcase_id: '', name: '案例 C', path: '/p' },
-            { testcase_id: '', name: '案例 D', path: '/p' },
-            { testcase_id: 'bad-id', name: '案例 E', path: '/p' },
+            { testcase_id: 'TESTCASE_ID', name: '用例 A', path: '/p' },
+            { testcase_id: 'TESTCASE_ID', name: '用例 B', path: '/p' },
+            { testcase_id: '', name: '用例 C', path: '/p' },
+            { testcase_id: '', name: '用例 D', path: '/p' },
+            { testcase_id: 'bad-id', name: '用例 E', path: '/p' },
         ];
         const { failuresByKind } = runValidators(rows as any, idx);
 

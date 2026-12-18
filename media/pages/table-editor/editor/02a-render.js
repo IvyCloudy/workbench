@@ -509,7 +509,7 @@ function _buildRowHtml(ri, tsIdColIdx) {
         //   注：仅视觉层清 class，不清 S.mods / _modsTime 内部状态，
         //   一旦该行的失败记录消失（改成合法值 → 编辑期校验清盘），modified 会自然显现。
         if (rowFailTime > 0) modCls = '';
-        // 时间戳竞争决策：统一入口，见 highlight/00a-highlight-util.js / docs/案例编辑器-校验/设计/高亮逻辑说明.md 第 2 节。
+        // 时间戳竞争决策：统一入口，见 highlight/00a-highlight-util.js / docs/用例编辑器-校验/设计/高亮逻辑说明.md 第 2 节。
         // 输出的 bestClass 不带前导空格，本处拼接时补上；modCls 交给下方 clearModified 决定是否置空。
         var _res = HighlightUtil.resolveHighlight({
             ri: ri, ci: ci,
@@ -536,7 +536,7 @@ function _buildRowHtml(ri, tsIdColIdx) {
             if (st) mkStyle = ' style="' + st + '"';
         }
         var colSelCls2 = S.colSel.has(ci) ? ' xs-col-selected' : '';
-        // MBT 案例：仅路径列可改，其它列显示冻结态（路径列保持正常视觉）。
+        // MBT 用例：仅路径列可改，其它列显示冻结态（路径列保持正常视觉）。
         var _mbtFrozen = (typeof isMbtFrozenCell === 'function') && isMbtFrozenCell(ri, ci);
         var frozenCls2 = (String(headers[ci]) === 'testcase_id' || rowFrozen || _mbtFrozen) ? ' xs-td-frozen' : '';
         // B3 · 单元格级失败高亮：若当前 ci 命中 failedColSet → 根据该字段自己的 severity 取色：
@@ -724,7 +724,7 @@ function _buildCellInner(ri, ci, v) {
         //   - .xs-tr-resized .xs-cell-wrap 为 white-space:pre-wrap → \n 产生真实换行
         // 这样无需占位 span，行为最简单稳健。
         inner = escapeHtml(rawText).replace(/\\n/g, '\n');
-        // testcase_id 列：若值为 testagent / testflow 掩码 uuid 或 MBT 案例，在内容前追加打标小图标。
+        // testcase_id 列：若值为 testagent / testflow 掩码 uuid 或 MBT 用例，在内容前追加打标小图标。
         var _hdrForCell = (S.data && S.data.headers && S.data.headers[ci] !== undefined) ? String(S.data.headers[ci]) : '';
         if (_hdrForCell === 'testcase_id') {
             var _maskKind = _detectTcMaskKind(v);
@@ -764,7 +764,7 @@ function _buildTcMaskBadge(kind, value) {
         + '</span>';
 }
 
-// MBT 案例打标：红色徽标（与 TA 掩码绿色徽标并列，语义为平台标识而非校验失败）。
+// MBT 用例打标：红色徽标（与 TA 掩码绿色徽标并列，语义为平台标识而非校验失败）。
 // 判定复用 01-core.js 的 isMbtTestcaseIdValue，与后端 testcaseId.ts 口径统一。
 function _buildMbtBadge(value) {
     return '<span class="xs-tc-badge xs-tc-badge-mbt" title="' + escapeHtml('MBT 标识（CMBT_AITEST 平台）：' + value) + '">'
@@ -1320,7 +1320,7 @@ function patchCell(ri, ci) {
     var frozen = (String(headers[ci]) === 'testcase_id')
         || ((typeof isMbtFrozenCell === 'function') && isMbtFrozenCell(ri, ci));
     if (frozen) td.classList.add('xs-td-frozen'); else td.classList.remove('xs-td-frozen');
-    // 时间戳竞争决策：统一入口，见 highlight/00a-highlight-util.js / docs/案例编辑器-校验/设计/高亮逻辑说明.md 第 2 节
+    // 时间戳竞争决策：统一入口，见 highlight/00a-highlight-util.js / docs/用例编辑器-校验/设计/高亮逻辑说明.md 第 2 节
     var _res2 = HighlightUtil.resolveHighlight({
         ri: ri, ci: ci,
         modTime: _modTime2,

@@ -3,9 +3,9 @@
  *  workspaceListeners.ts
  *  注册工作区文件变化监听器（重命名、删除）
  * ----------------------------------------------------------------------------
- *  案例文件删除拦截（新方案：will 只备份、did 立即恢复、插件自主决策）：
+ *  用例文件删除拦截（新方案：will 只备份、did 立即恢复、插件自主决策）：
  *
- *    ★ 输入形态支持：单个文件、多个文件、以及**包含案例文件的文件夹**
+ *    ★ 输入形态支持：单个文件、多个文件、以及**包含用例文件的文件夹**
  *      —— 文件夹形态在 will 阶段被递归展开为其下所有 isCaseFile 命中的文件，
  *         之后与「多个文件」形态完全共用后续 backup / restore / 决策 / 弹窗流程。
  *         父目录若被 VSCode 递归 unlink，restoreCaseFile 会 mkdir -p 后再拷回。
@@ -21,7 +21,7 @@
  *         waitUntil 超时（约 5s ~ 10min，不可控）的强制放行影响**。
  *
  *    2. onDidDeleteFiles 阶段完成**全部决策**：
- *         a. 立即把所有案例文件从 tmp 拷回原路径（毫秒级、并行；此时文件"闪一下"就回来）；
+ *         a. 立即把所有用例文件从 tmp 拷回原路径（毫秒级、并行；此时文件"闪一下"就回来）；
  *         b. 排队串行弹确认框（批量场景下逐个文件独立确认，避免多 tab 同时闪现）；
  *         c. 用户确认 → 走 syncDeletedRows 调用线上删除接口；
  *         d. 根据同步结果决定：
@@ -33,8 +33,8 @@
  *         - reject waitUntil 无效（VSCode 内部用 Promise.allSettled 收口），
  *           因此不再尝试"阻断 VSCode 的 unlink"，而是"让它删、我立刻拷回、再自主决定要不要真删"；
  *         - reopen tab 只在"最终判定保留文件"时才发生（决策 2B），避免真删场景 tab 抖动；
- *         - 弹窗使用 showDeleteResult（案例编辑器 panel 内 modal），与"案例编辑器里
- *           右键删除案例行"的反馈方式保持一致；用户取消时不弹任何 modal。
+ *         - 弹窗使用 showDeleteResult（用例编辑器 panel 内 modal），与"用例编辑器里
+ *           右键删除用例行"的反馈方式保持一致；用户取消时不弹任何 modal。
  * ============================================================================
  */
 
@@ -68,7 +68,7 @@ import { showDeleteConfirmSimpleModal, showBatchDeleteConfirmModal } from '../ut
 import type { PushFailure, DeleteConfirmItem } from '../utils/deleteFeedback';
 import type { BatchDeleteFileEntry } from '../utils/messageExtras';
 import { confirmDeleteTestCase } from '../services/http';
-// 删除流程重开编辑器 / 结果页跳转：以案例编辑器打开文件并抑制「案例格式校验」弹窗
+// 删除流程重开编辑器 / 结果页跳转：以用例编辑器打开文件并抑制「用例格式校验」弹窗
 // （删除与结果展示不做打开校验，详见 openCaseFileInEditor 头注释）
 import { openCaseFileInEditor } from '../utils/openCaseFileInEditor';
 // 批量删除结果汇总面板：复用批量推送的 pushUI（同一 webview 组件，onOpenFile 点击才打开文件）
@@ -87,15 +87,15 @@ function isBindingRelevant(fp: string): boolean {
 }
 
 /**
- * 是否位于「测试任务/xxx/测试案例/」下且可解析为案例文件（csv/yaml/json）。
+ * 是否位于「测试任务/xxx/测试用例/」下且可解析为用例文件（csv/yaml/json）。
  *
  * 排除规则（2026-10-07 修复：全链路口径统一）：
  *   - **严格锚定工作区根**：复用 services/utils.ts 的 isInQualifiedDir，要求相对工作区根
- *     的 parts[0]==='测试任务'、parts[2]==='测试案例'，与 FileTypeChecker.isQualifiedFile /
+ *     的 parts[0]==='测试任务'、parts[2]==='测试用例'，与 FileTypeChecker.isQualifiedFile /
  *     editValidationHandler.resolveTargetType / batchPreValidate.resolveTargetType / 右键菜单
  *     when 子句（R6 修复）保持完全一致的口径。嵌套错位路径（如
- *     「测试任务/测试任务/TT005/测试案例/x.csv」）不再被当作案例文件参与删除拦截/备份/TMS 同步。
- *   - 位于「临时文件」文件夹内的文件一律返回 false，不识别为测试案例；
+ *     「测试任务/测试任务/TT005/测试用例/x.csv」）不再被当作用例文件参与删除拦截/备份/TMS 同步。
+ *   - 位于「临时文件」文件夹内的文件一律返回 false，不识别为测试用例；
  *   - 因此删除单个/批量/文件夹（含临时文件夹）都不会触发本插件的删除拦截确认，
  *     交给 VSCode 按普通文件正常删除，避免出现「临时文件误弹 TMS 同步确认」。
  */
@@ -119,14 +119,14 @@ function isCaseFile(fp: string): boolean {
  * 同步递归收集给定目录下所有命中 isCaseFile 的文件绝对路径，并统计目录内**真实文件总数**（含所有扩展名）。
  *
  * 用途：onWillDeleteFiles 阶段用户删除的可能是**文件夹**（VSCode 只把文件夹本身报到 event.files，
- * 不会展开其下文件）；本函数把文件夹展开为一组「具体案例文件」，让后续 backup/restore 流程
+ * 不会展开其下文件）；本函数把文件夹展开为一组「具体用例文件」，让后续 backup/restore 流程
  * 完全复用「多文件删除」路径。同时返回 totalFiles，供 F7 计数透明（banner/结果面板对齐 VSCode 删除确认数）。
  *
  * 设计约束：
  *   - **必须同步**：waitUntil 是限时的（默认 5s），不能用 fs.promises.*；
  *   - **必须容错**：遇到不可读/无权限目录时静默跳过，绝不抛异常（拖住 waitUntil）；
- *   - 其余文件（如 .DS_Store、非案例目录）计入 totalFiles 但不进入 caseFiles（不备份、不干预，交 VSCode 正常删除）；
- *   - **深度不限**：真实业务中「测试案例」下层级可控（通常 ≤3 层），无栈溢出风险。
+ *   - 其余文件（如 .DS_Store、非用例目录）计入 totalFiles 但不进入 caseFiles（不备份、不干预，交 VSCode 正常删除）；
+ *   - **深度不限**：真实业务中「测试用例」下层级可控（通常 ≤3 层），无栈溢出风险。
  */
 function collectCaseFilesUnderDir(dirPath: string): { caseFiles: string[]; totalFiles: number } {
     const results: string[] = [];
@@ -164,7 +164,7 @@ function collectCaseFilesUnderDir(dirPath: string): { caseFiles: string[]; total
             }
         }
     }
-    console.log(`[workspaceListeners] collectCaseFilesUnderDir 完成: dir=${dirPath}, 案例文件=${results.length}, 总文件=${totalFiles}, 扫描目录=${scannedDirs}, 扫描文件=${scannedFiles}, readdir 失败=${readdirErrors}`);
+    console.log(`[workspaceListeners] collectCaseFilesUnderDir 完成: dir=${dirPath}, 用例文件=${results.length}, 总文件=${totalFiles}, 扫描目录=${scannedDirs}, 扫描文件=${scannedFiles}, readdir 失败=${readdirErrors}`);
     return { caseFiles: results, totalFiles };
 }
 
@@ -210,18 +210,18 @@ interface WillBackupEntry {
     restoreTableData: any;
     /** parser 解析出的 sourceData（含格式/注释，parser.save 时透传） */
     restoreSourceData: any;
-    /** 删除前文件是否处于"已打开案例编辑器"状态（决策 2B：仅在"保留文件"路径才 reopen） */
+    /** 删除前文件是否处于"已打开用例编辑器"状态（决策 2B：仅在"保留文件"路径才 reopen） */
     wasOpen: boolean;
     /**
      * F7 计数透明：本批 VSCode 真实要删除的文件总数（含所有扩展名、含文件夹展开），
      * 由 will 阶段在 onWillDeleteFiles 计算后随每个 entry 下传，供 did 阶段 banner / 结果面板
-     * 把"插件处理的案例数"与"VSCode 删除确认数"对齐（消除"删除文件数对不上"的错觉）。
-     * 同批次所有 entry 共享同一值；undefined 表示 will 阶段未能取得（降级为仅统计案例格式文件）。
+     * 把"插件处理的用例数"与"VSCode 删除确认数"对齐（消除"删除文件数对不上"的错觉）。
+     * 同批次所有 entry 共享同一值；undefined 表示 will 阶段未能取得（降级为仅统计用例格式文件）。
      */
     totalDeletedForEvent?: number;
 }
 
-/** filePath → WillBackupEntry（仅案例文件在 will 阶段写入，did 阶段消费后删除） */
+/** filePath → WillBackupEntry（仅用例文件在 will 阶段写入，did 阶段消费后删除） */
 const willBackupEntries = new Map<string, WillBackupEntry>();
 
 /**
@@ -269,7 +269,7 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
             }
         }),
 
-        // ★ 案例文件"将删除"拦截 —— 新方案：**只备份、立即 resolve**
+        // ★ 用例文件"将删除"拦截 —— 新方案：**只备份、立即 resolve**
         //   1. onWillDeleteFiles 只做同步 fs.copyFileSync 备份到 os.tmpdir
         //      （毫秒级完成、绝不阻塞 VSCode 内部的 waitUntil 超时）；
         //   2. copyFileSync 失败时降级 parser 序列化写 tmp；再失败时记录内存快照；
@@ -287,14 +287,14 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
             // 去重：同一个文件被多次 push（如同时选中文件与其父目录）时只备份一次
             const seenFilePaths = new Set<string>();
             // F7 计数透明：统计本批 VSCode 真实要删除的文件总数（含所有扩展名、含文件夹展开），
-            // 随每个 entry 下传 did 阶段，用于 banner / 结果面板把"插件处理的案例数"对齐 VSCode 删除确认数。
+            // 随每个 entry 下传 did 阶段，用于 banner / 结果面板把"插件处理的用例数"对齐 VSCode 删除确认数。
             // 注意：必须等整个循环跑完（totalDeletedForEvent 才是最终总数）再回填，不能在 scheduleBackup
             // 中途传"运行中的部分总数"，否则多选根目录文件时每个 entry 拿到的数值不一致（见下方 waitUntil 回填）。
             let totalDeletedForEvent = 0;
             const scheduleBackup = (fp: string) => {
                 if (seenFilePaths.has(fp)) return;
                 seenFilePaths.add(fp);
-                console.log('[workspaceListeners] 命中案例文件删除拦截（仅备份）:', fp);
+                console.log('[workspaceListeners] 命中用例文件删除拦截（仅备份）:', fp);
                 tasks.push(
                     backupCaseFileForDelete(fp).catch((err: any) => {
                         // 备份阶段任何未捕获异常都吞掉，避免拖住 waitUntil；
@@ -318,34 +318,34 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
                     totalDeletedForEvent += 1;
                     continue;
                 }
-                // 情形 A：明确的案例文件 —— 直接备份
+                // 情形 A：明确的用例文件 —— 直接备份
                 if (isCaseFile(fp)) {
                     totalDeletedForEvent += 1;
                     scheduleBackup(fp);
                     continue;
                 }
-                // 情形 B：文件夹 —— 递归收集其下所有案例文件，并累加目录内真实文件总数（同步扫描，快速返回）
+                // 情形 B：文件夹 —— 递归收集其下所有用例文件，并累加目录内真实文件总数（同步扫描，快速返回）
                 const isDir = isExistingDirectory(fp);
                 if (isDir) {
                     const { caseFiles: inside, totalFiles: dirTotal } = collectCaseFilesUnderDir(fp);
                     totalDeletedForEvent += dirTotal;
                     if (inside.length > 0) {
-                        console.log(`[workspaceListeners] 目录删除展开为 ${inside.length} 个案例文件:`, fp, '→', inside);
+                        console.log(`[workspaceListeners] 目录删除展开为 ${inside.length} 个用例文件:`, fp, '→', inside);
                         TelemetryService.sendTelemetryEvent('caseFileDelete.folder.expand', {
                             folder: path.basename(fp),
                             caseFileCount: String(inside.length),
                         });
                         for (const cf of inside) scheduleBackup(cf);
                     } else {
-                        // 目录内无任何案例文件 —— 常见于删除了非「测试案例」目录、或该目录纯是子目录/非案例扩展名。
+                        // 目录内无任何用例文件 —— 常见于删除了非「测试用例」目录、或该目录纯是子目录/非用例扩展名。
                         // 打日志便于用户复现时快速定位为何没弹拦截框。
-                        console.log('[workspaceListeners] 目录删除未展开出案例文件（跳过拦截）:', fp);
+                        console.log('[workspaceListeners] 目录删除未展开出用例文件（跳过拦截）:', fp);
                     }
                     continue;
                 }
-                // 情形 C：非案例文件、非目录 —— 不干预，但仍计入总数
+                // 情形 C：非用例文件、非目录 —— 不干预，但仍计入总数
                 totalDeletedForEvent += 1;
-                console.log('[workspaceListeners] 非案例文件且非目录，不干预删除:', fp,
+                console.log('[workspaceListeners] 非用例文件且非目录，不干预删除:', fp,
                     '（isCaseFile=false, isExistingDirectory=false — 可能是软链接/已被 unlink/权限不足）');
             }
             if (tasks.length > 0) {
@@ -361,13 +361,13 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
             }
         }),
 
-        // 监听文件删除，同步清理所有本地缓存记录 + 案例文件立即恢复并走决策
+        // 监听文件删除，同步清理所有本地缓存记录 + 用例文件立即恢复并走决策
         vscode.workspace.onDidDeleteFiles((event) => {
-            // ★ 案例文件：统一收集本次事件中所有命中拦截的文件，进入"批量决策"流程；
+            // ★ 用例文件：统一收集本次事件中所有命中拦截的文件，进入"批量决策"流程；
             //   其余文件走原有 isCreatedByCommand / 绑定库清理分支。
             const caseFilesInThisEvent: WillBackupEntry[] = [];
             // 用于"文件夹删除场景补捞"：VSCode 只把文件夹 URI 报到 event.files，
-            // 但 will 阶段我们已把文件夹下的案例文件全部备份到 willBackupEntries，
+            // 但 will 阶段我们已把文件夹下的用例文件全部备份到 willBackupEntries，
             // 因此需按"文件夹路径前缀"从 map 里补捞孤儿条目。
             const folderPrefixes: string[] = [];
             for (const file of event.files) {
@@ -382,7 +382,7 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
                 if (entry) {
                     willBackupEntries.delete(fp);
                     caseFilesInThisEvent.push(entry);
-                    continue; // 案例文件的绑定库清理由决策流程末端统一处理
+                    continue; // 用例文件的绑定库清理由决策流程末端统一处理
                 }
 
                 // 若本 URI 在 map 中不存在，但 will 阶段可能是把它当作"文件夹"展开了：
@@ -393,9 +393,9 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
 
                 // 同步 point ↔ case 绑定库（删除引用）
                 // 注：测试要点文件（.md/.xmind）不在此处清理绑定 —— 其「取消删除→重建」与
-                // 「真正删除」的绑定语义由专门的还原流程负责（与案例文件一致：案例文件也通过
+                // 「真正删除」的绑定语义由专门的还原流程负责（与用例文件一致：用例文件也通过
                 // willBackupEntries 恢复流程精确控制，不会落入此通用分支）。若在此无差别清理，
-                // 会导致用户取消删除要点文件时把已绑定的测试案例关系一并清掉。
+                // 会导致用户取消删除要点文件时把已绑定的测试用例关系一并清掉。
                 if (isBindingRelevant(fp) && !isPointFile(fp)) {
                     removePathInBindings(fp)
                         .then(changed => {
@@ -414,7 +414,7 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
             }
 
             // 【文件夹删除补捞】按前缀从 willBackupEntries 里补捞所有属于本次事件的孤儿条目。
-            //   典型场景：用户删除一个文件夹 → will 阶段展开为 N 个案例文件备份进 map；
+            //   典型场景：用户删除一个文件夹 → will 阶段展开为 N 个用例文件备份进 map；
             //   did 阶段 event.files 只有文件夹 URI，若不在此补捞，备份将变成永久孤儿，
             //   用户视角=子文件全部丢失。
             if (folderPrefixes.length > 0 && willBackupEntries.size > 0) {
@@ -435,7 +435,7 @@ export function registerWorkspaceListeners(context: vscode.ExtensionContext): vs
                     }
                 }
                 if (orphans.length > 0) {
-                    console.log(`[workspaceListeners] 从 willBackupEntries 前缀补捞 ${orphans.length} 个案例文件（文件夹删除场景）`);
+                    console.log(`[workspaceListeners] 从 willBackupEntries 前缀补捞 ${orphans.length} 个用例文件（文件夹删除场景）`);
                     TelemetryService.sendTelemetryEvent('caseFileDelete.folder.orphanRescue', {
                         rescuedCount: String(orphans.length),
                     });
@@ -550,7 +550,7 @@ async function backupCaseFileForDelete(filePath: string): Promise<void> {
 }
 
 /**
- * 「批量案例文件删除」的决策入口（did 阶段唯一入口）。
+ * 「批量用例文件删除」的决策入口（did 阶段唯一入口）。
  *
  * 流程（聚合弹窗版）：
  *   1. 并行把所有文件从备份拷回原路径（毫秒级）；
@@ -567,14 +567,14 @@ async function handleCaseFilesDidDelete(
     extContext: vscode.ExtensionContext,
 ): Promise<void> {
     // ─────────────────────────────────────────────────────────────────────────
-    // F7（did 阶段内容门控）：把"非案例文件"从案例删除流程中剔除
+    // F7（did 阶段内容门控）：把"非用例文件"从用例删除流程中剔除
     // 相较「will 阶段门控」的改进：
     //   1) will 阶段仍只做 copyFileSync 备份（H1 优化：零 parse），删除不被阻塞；
     //   2) 此处对每个备份解析一次，结果回填 entry.restoreTableData 供 Step2 复用，避免重复 parse；
-    //   3) 据此把 entries 拆为 caseEntries（真案例，走拦截/还原/重建）与 skipEntries（非案例，直接删除）；
-    //   4) 非案例文件不还原、不入弹窗、不同步 TMS —— 文件已由 VSCode 按普通文件删除；
+    //   3) 据此把 entries 拆为 caseEntries（真用例，走拦截/还原/重建）与 skipEntries（非用例，直接删除）；
+    //   4) 非用例文件不还原、不入弹窗、不同步 TMS —— 文件已由 VSCode 按普通文件删除；
     //   5) 在确认弹窗与结果面板透出 skipEntries 计数，消除"删除文件数对不上"的错觉。
-    // 判据与 F5 打开门控完全一致：复用 parsers.containsTestCaseId（解析失败保守按案例处理）。
+    // 判据与 F5 打开门控完全一致：复用 parsers.containsTestCaseId（解析失败保守按用例处理）。
     // ─────────────────────────────────────────────────────────────────────────
     const caseEntries: WillBackupEntry[] = [];
     const skipEntries: WillBackupEntry[] = [];
@@ -590,19 +590,19 @@ async function handleCaseFilesDidDelete(
                 entry.restoreSourceData = parsed.sourceData;
                 isCase = containsTestCaseId(parsed.tableData?.headers, parsed.sourceData, fileType);
             } catch {
-                isCase = true; // 解析失败保守按案例文件处理，避免误删真案例
+                isCase = true; // 解析失败保守按用例文件处理，避免误删真用例
             }
         }
         if (isCase) {
             caseEntries.push(entry);
         } else {
-            // 非案例文件：清理 tmp 备份，不还原、不拦截、不重建
+            // 非用例文件：清理 tmp 备份，不还原、不拦截、不重建
             if (entry.backupPath) { try { fs.unlinkSync(entry.backupPath); } catch { /* ignore */ } }
             TelemetryService.sendTelemetryEvent('caseFileDelete.skipped.notTestCaseFile', {
                 filePath: entry.fileName,
                 fileFormat: fileType || 'unknown',
             });
-            console.log('[workspaceListeners] 文件不含 testcase_id，跳过删除拦截/还原/重建（非案例文件）:', entry.filePath);
+            console.log('[workspaceListeners] 文件不含 testcase_id，跳过删除拦截/还原/重建（非用例文件）:', entry.filePath);
             skipEntries.push(entry);
             skipResults.push({
                 filePath: entry.filePath,
@@ -611,19 +611,19 @@ async function handleCaseFilesDidDelete(
                 failCount: 0,
                 total: 0,
                 failures: [],
-                error: '非案例文件（不含 testcase_id），已按普通文件直接删除，未触发案例拦截/重建',
+                error: '非用例文件（不含 testcase_id），已按普通文件直接删除，未触发用例拦截/重建',
             });
         }
     }));
 
     // 本批 VSCode 真实删除总数（含所有扩展名、含文件夹展开），由 will 阶段随 entry 下传；
-    // 同一批次所有 entry 共享同一值。用于 banner / 结果面板把"插件处理的案例数"对齐 VSCode 删除确认数。
+    // 同一批次所有 entry 共享同一值。用于 banner / 结果面板把"插件处理的用例数"对齐 VSCode 删除确认数。
     const totalDeletedForEvent = entries[0]?.totalDeletedForEvent;
-    const mCase = caseEntries.length;            // 真案例文件数
-    const kNonCaseFormat = skipEntries.length;   // 案例格式但内容非案例的文件数
+    const mCase = caseEntries.length;            // 真用例文件数
+    const kNonCaseFormat = skipEntries.length;   // 用例格式但内容非用例的文件数
     const otherNonCase = (totalDeletedForEvent !== undefined)
         ? Math.max(0, totalDeletedForEvent - mCase - kNonCaseFormat)
-        : 0;                                     // 其它格式（.txt/.md/.png 等）非案例文件数（will 未备份，仅计入总数）
+        : 0;                                     // 其它格式（.txt/.md/.png 等）非用例文件数（will 未备份，仅计入总数）
 
     // F7 计数透明：结果面板顶部的精简说明（确认弹窗的数字对齐由 header 的 nonCaseCount 承担）
     let skipNoteText: string | undefined;
@@ -631,20 +631,20 @@ async function handleCaseFilesDidDelete(
     if (totalDeletedForEvent !== undefined && (mCase > 0 || hasNonCase)) {
         const nonCaseTotal = totalDeletedForEvent - mCase;
         skipNoteText = nonCaseTotal > 0
-            ? `本次共删除 ${totalDeletedForEvent} 个文件，其中 ${nonCaseTotal} 个非案例文件已按普通文件直接删除，未走案例流程。`
-            : `本次共删除 ${totalDeletedForEvent} 个文件，均为案例文件。`;
+            ? `本次共删除 ${totalDeletedForEvent} 个文件，其中 ${nonCaseTotal} 个非用例文件已按普通文件直接删除，未走用例流程。`
+            : `本次共删除 ${totalDeletedForEvent} 个文件，均为用例文件。`;
     } else if (hasNonCase) {
-        // will 阶段未取得真实总数（降级）：仅就案例格式文件说明，不声称"与删除确认框一致"
-        skipNoteText = `本次涉及 ${mCase + kNonCaseFormat} 个案例格式文件，其中 ${kNonCaseFormat} 个非案例文件已按普通文件直接删除，未走案例流程。`;
+        // will 阶段未取得真实总数（降级）：仅就用例格式文件说明，不声称"与删除确认框一致"
+        skipNoteText = `本次涉及 ${mCase + kNonCaseFormat} 个用例格式文件，其中 ${kNonCaseFormat} 个非用例文件已按普通文件直接删除，未走用例流程。`;
     }
 
-    // 本批无任何案例文件：
+    // 本批无任何用例文件：
     //   - 不论单个还是批量，全部已按普通文件直接删除，不弹"删除结果"面板
-    //     （文件在资源管理器消失即是反馈；确认弹窗与结果页仅在本批包含案例文件时出现）。
+    //     （文件在资源管理器消失即是反馈；确认弹窗与结果页仅在本批包含用例文件时出现）。
     if (caseEntries.length === 0) {
         if (skipEntries.length > 0) {
-            // F7 计数透明：纯非案例批次也要上报批量汇总埋点（与 Step 12 同事件、同字段口径）。
-            // 否则后端从 caseFileDelete.batch.done 永远核对不到"纯非案例删除"的规模——
+            // F7 计数透明：纯非用例批次也要上报批量汇总埋点（与 Step 12 同事件、同字段口径）。
+            // 否则后端从 caseFileDelete.batch.done 永远核对不到"纯非用例删除"的规模——
             // batchSkippedNonCaseFiles / batchTotalDeletedFiles 对这类批次恒缺失。
             // 逐文件的 caseFileDelete.skipped.notTestCaseFile 已在分区阶段上报，此处只补汇总维度。
             TelemetryService.sendTelemetryEvent('caseFileDelete.batch.done', {
@@ -666,11 +666,11 @@ async function handleCaseFilesDidDelete(
         return;
     }
 
-    // 仅"纯案例文件（无跳过项）"走单文件弹窗以保持原有体验；混入非案例文件时统一走批量路径，
-    // 以便结果面板把案例/非案例一并列出、总数与 VSCode 删除确认一致。
+    // 仅"纯用例文件（无跳过项）"走单文件弹窗以保持原有体验；混入非用例文件时统一走批量路径，
+    // 以便结果面板把用例/非用例一并列出、总数与 VSCode 删除确认一致。
     entries = caseEntries;
 
-    // Step 1: 并行拷回所有（案例）文件（毫秒级 IO；此时用户视角"文件闪了一下就回来"）
+    // Step 1: 并行拷回所有（用例）文件（毫秒级 IO；此时用户视角"文件闪了一下就回来"）
     await Promise.all(entries.map(async (e) => {
         try {
             await restoreCaseFile(e);
@@ -683,9 +683,9 @@ async function handleCaseFilesDidDelete(
         }
     }));
 
-    // Step 2: N=1 走单文件路径（保持体验），N≥2 或存在未被插件接管的非案例文件（真实删除数 > 案例文件数）走聚合路径。
-    // 注：非案例「扩展名」文件（.txt/.md/.png 等）不会进入 skipEntries，但已计入 totalDeletedForEvent，
-    // 因此仅当 totalDeletedForEvent 与案例文件数一致时才允许走单文件路径，否则强制聚合路径以透出计数提示。
+    // Step 2: N=1 走单文件路径（保持体验），N≥2 或存在未被插件接管的非用例文件（真实删除数 > 用例文件数）走聚合路径。
+    // 注：非用例「扩展名」文件（.txt/.md/.png 等）不会进入 skipEntries，但已计入 totalDeletedForEvent，
+    // 因此仅当 totalDeletedForEvent 与用例文件数一致时才允许走单文件路径，否则强制聚合路径以透出计数提示。
     const pureSingleCase = entries.length === 1 && skipEntries.length === 0
         && (totalDeletedForEvent === undefined || totalDeletedForEvent === entries.length);
     if (pureSingleCase) {
@@ -702,7 +702,7 @@ async function handleCaseFilesDidDelete(
     }
 
     // Step 3: 批量路径 —— 并行 parse + 预检（保留并发以最小化总耗时）
-    //   · 使用 withProgress 在右下角展示"正在校验待删案例（X/N）..."，让用户明确知晓进度；
+    //   · 使用 withProgress 在右下角展示"正在校验待删用例（X/N）..."，让用户明确知晓进度；
     //   · 使用 allSettled 语义 + 逐个 100s 硬超时，任何单个请求卡住都不会阻塞聚合弹窗；
     //   · 单个请求异常/超时 → 归类为 precheckFailed，进入弹窗聚合展示。
     //   · 双层超时协作：
@@ -718,7 +718,7 @@ async function handleCaseFilesDidDelete(
     console.log('[workspaceListeners] 批量预检开始 total=', total, 'files=', entries.map(e => e.fileName).join(','));
     const contexts = await vscode.window.withProgress<CaseFileDecisionContext[]>({
         location: vscode.ProgressLocation.Notification,
-        title: `正在校验待删案例...`,
+        title: `正在校验待删用例...`,
         cancellable: false,
     }, async (progress) => {
         progress.report({ message: `0/${total} 已完成` });
@@ -798,7 +798,7 @@ async function handleCaseFilesDidDelete(
     // 注意：排除 unbound —— 未绑定任务的文件只做本地删除、不同步 TMS，
     // 不应再被当成"需同步文件"触发逐 Tab 确认（F2：整批未绑定文件应聚合为一条整体提示）。
     const hasNeedTms = needConfirmCtxs.some(c => c.stage === 'needConfirm' && !c.unbound && !c.allType3);
-    // type=3（案例从未推送 TMS / 无线上记录，即没匹配到线上案例）：删除前也要给确认（恢复 97d9d78 之前行为）。
+    // type=3（用例从未推送 TMS / 无线上记录，即没匹配到线上用例）：删除前也要给确认（恢复 97d9d78 之前行为）。
     const hasType3 = needConfirmCtxs.some(c => c.stage === 'needConfirm' && !!c.allType3);
     const hasPrecheckFailed = precheckFailedCtxs.length > 0;
     const needModal = hasNeedTms || hasPrecheckFailed;
@@ -814,7 +814,7 @@ async function handleCaseFilesDidDelete(
             .map(c => ({
             filePath: c.entry.filePath,
             fileName: c.entry.fileName,
-            // caseCount 存本地待删除案例数（type=3 无 TMS 同步，不计入"需同步 TMS"合计），供弹窗 pane 展示。
+            // caseCount 存本地待删除用例数（type=3 无 TMS 同步，不计入"需同步 TMS"合计），供弹窗 pane 展示。
             caseCount: c.nonEmptyIds.length,
             items: [] as DeleteConfirmItem[],
             allType3: true,
@@ -825,7 +825,7 @@ async function handleCaseFilesDidDelete(
         ...hardDeleteCtxs.map(c => ({
             filePath: c.entry.filePath,
             fileName: c.entry.fileName,
-            // hardDelete 不涉及线上删除，caseCount（口径为"同步 TMS 案例数"）传 0，
+            // hardDelete 不涉及线上删除，caseCount（口径为"同步 TMS 用例数"）传 0，
             // 本地行数通过 localRowCount 单独传递，仅用于 pane 内展示。
             caseCount: 0,
             items: [] as DeleteConfirmItem[],
@@ -839,13 +839,13 @@ async function handleCaseFilesDidDelete(
             filePath: c.entry.filePath,
             fileName: c.entry.fileName,
             caseCount: c.caseCountForConfirm,
-            // totalCases 为文件总案例数；normal 时 > caseCount（含 type=3/本地案例），供 pane 补充展示
+            // totalCases 为文件总用例数；normal 时 > caseCount（含 type=3/本地用例），供 pane 补充展示
             totalCases: c.nonEmptyIds.length,
             items: c.confirmItems,
             unbound: !!c.unbound,
         })),
         // 全部 type=3（从未推送 TMS）的文件：仅在混合批量中纳入弹窗展示（每个文件说清楚"直接清理本地"），
-        // 其 caseCount 记本地案例数、不占 TMS 同步口径；整批全 type=3 时也纳入（改走下方 F2 整批本地删除确认，见 useLocalOnlyModal）。
+        // 其 caseCount 记本地用例数、不占 TMS 同步口径；整批全 type=3 时也纳入（改走下方 F2 整批本地删除确认，见 useLocalOnlyModal）。
         ...type3Entries,
         ...precheckFailedCtxs.map(c => ({
             filePath: c.entry.filePath,
@@ -866,7 +866,7 @@ async function handleCaseFilesDidDelete(
     // batchEntries 中、逐 Tab 弹窗逐个说清楚去向。
     const needConfirmModal = needModal;
     // F2：整批均为「仅本地删除」类文件（unbound / hardDeleteOnly / type=3），且至少含一个
-    // unbound 或 type=3（type=3=没匹配到线上案例，删除前也要确认）时，不弹逐文件 Tab 的聚合确认，
+    // unbound 或 type=3（type=3=没匹配到线上用例，删除前也要确认）时，不弹逐文件 Tab 的聚合确认，
     // 改用「整批本地删除」简化确认（一条谨慎操作提示 + 文件总数 + 文件清单，一次确认）。
     // 纯 hardDeleteOnly（不含 unbound/type=3）不在此列——仍静默直删（维持原语义）。
     // 该分支仅在"无需要同步 TMS 的文件、无预检失败"时才成立（否则走上方 needConfirmModal 分支）。
@@ -1008,13 +1008,13 @@ async function handleCaseFilesDidDelete(
     //   - 文件已被真删（hardDelete 场景）→ 提示"文件已删除"；
     //   - 预检失败 → 用 modal 展示预检原因，不打开文件。
     const allResults: PushFileResult[] = [...onlineResults, ...hardDeleteResults, ...skippedResults, ...skipResults];
-    // F7：非案例文件（skipResults）已被 VSCode 按普通文件删除，点击行时给出与"TMS 同步"无关的准确文案
+    // F7：非用例文件（skipResults）已被 VSCode 按普通文件删除，点击行时给出与"TMS 同步"无关的准确文案
     const skipPaths = new Set(skipResults.map((r) => r.filePath));
-    // 与单文件删除 / 非案例文件口径对齐：本批若没有任何"真实案例操作"——即没有需同步 TMS 或本地删案例的
+    // 与单文件删除 / 非用例文件口径对齐：本批若没有任何"真实用例操作"——即没有需同步 TMS 或本地删用例的
     // needConfirm 文件（onlineResults 为空）、也没有预检失败文件（skippedResults 为空）——整批仅由
-    // hardDeleteOnly（无有效 testcase_id：样例占位/全空文件）+ 非案例文件构成时，不弹结果面板：
+    // hardDeleteOnly（无有效 testcase_id：样例占位/全空文件）+ 非用例文件构成时，不弹结果面板：
     // 单文件删除此类文件本就是静默真删（decideAndFinalizeCaseFileDelete 的 hardDelete 分支无任何 UI），
-    // 批量删除不应额外弹出一个没有实际案例操作的结果页。
+    // 批量删除不应额外弹出一个没有实际用例操作的结果页。
     // 两个例外仍保留面板：
     //   ① 预检失败（P0-C1：告知用户哪些文件被跳过、为何保留原状）；
     //   ② hardDelete 真删失败（unlink 失败行带 error）——避免"文件没删掉却无任何反馈"的静默失败。
@@ -1031,16 +1031,16 @@ async function handleCaseFilesDidDelete(
                 return;
             }
 
-            // 情况 2：文件已不存在（hardDelete 已真删 / 全部成功已真删 / 非案例文件直接删除）→ 提示"文件已删除"
+            // 情况 2：文件已不存在（hardDelete 已真删 / 全部成功已真删 / 非用例文件直接删除）→ 提示"文件已删除"
             let fileExists = true;
             try { fileExists = fs.existsSync(fp); } catch (_) { fileExists = false; }
             if (!fileExists) {
                 if (skipPaths.has(fp)) {
-                    // 非案例文件：从未同步 TMS，给出准确文案，避免误导用户以为"案例已从平台删除"
+                    // 非用例文件：从未同步 TMS，给出准确文案，避免误导用户以为"用例已从平台删除"
                     showModal('default', 'info', '文件已删除',
-                        `${result.fileName}\n\n${result.error || '该文件为非案例文件，已按普通文件直接删除，未触发案例拦截/重建。'}`);
+                        `${result.fileName}\n\n${result.error || '该文件为非用例文件，已按普通文件直接删除，未触发用例拦截/重建。'}`);
                 } else {
-                    showModal('default', 'info', '文件已删除', `${result.fileName}\n\n该文件的所有案例均已从 TMS 平台删除。`);
+                    showModal('default', 'info', '文件已删除', `${result.fileName}\n\n该文件的所有用例均已从 TMS 平台删除。`);
                 }
                 return;
             }
@@ -1051,7 +1051,7 @@ async function handleCaseFilesDidDelete(
             //   3) presentDeleteResult 弹详情弹窗（内部 getPanel 已就绪，不会重复打开）
             const payload = detailPayloadSink.get(fp);
             if (payload) {
-                // 删除结果详情重开编辑器：抑制「案例格式校验」弹窗（结果页跳转只应看到删除结果）
+                // 删除结果详情重开编辑器：抑制「用例格式校验」弹窗（结果页跳转只应看到删除结果）
                 const panel = await openCaseFileInEditor(fp, { suppressValidationPrompt: true });
                 if (panel) {
                     try {
@@ -1082,7 +1082,7 @@ async function handleCaseFilesDidDelete(
             panelTitle: _isSingle ? '删除结果' : '批量删除结果',
             documentTitle: _isSingle ? '删除结果' : '批量删除结果',
             headerTitle: '删除完成',
-            // F7：透出"真实总删除数 / 案例 vs 非案例"提示，与 VSCode 删除确认数对齐，消除计数对不上错觉
+            // F7：透出"真实总删除数 / 用例 vs 非用例"提示，与 VSCode 删除确认数对齐，消除计数对不上错觉
             note: skipNoteText,
             // 不展开失败明细，用户点击文件行时通过 presentDeleteResult 查看详情
             showFailureDetails: false,
@@ -1104,7 +1104,7 @@ async function handleCaseFilesDidDelete(
             // 文件维度统计
             batchTotalFiles: String(entries.length),
             batchSkippedNonCaseFiles: String(skipEntries.length),
-            // F7 计数透明：VSCode 真实删除总数（含所有扩展名、含文件夹展开）与其它格式非案例文件数
+            // F7 计数透明：VSCode 真实删除总数（含所有扩展名、含文件夹展开）与其它格式非用例文件数
             batchTotalDeletedFiles: totalDeletedForEvent !== undefined ? String(totalDeletedForEvent) : String(entries.length + skipEntries.length),
             batchOtherNonCaseFiles: String(otherNonCase),
             batchOnlineFiles: String(onlineResults.length),
@@ -1217,11 +1217,11 @@ async function decideAndFinalizeCaseFileDelete(
     }
 
     // 需要用户确认。
-    // 注意：即使确认接口全部返回 type=3（案例从未推送 TMS、无线上记录，即"没匹配到线上案例"），
+    // 注意：即使确认接口全部返回 type=3（用例从未推送 TMS、无线上记录，即"没匹配到线上用例"），
     // 删除前也一律给出确认（恢复 97d9d78 之前的行为）；type=3 走简化确认，并明示"仅清理本地、不同步 TMS"。
     const { confirmItems, caseCountForConfirm, unbound, nonEmptyIds } = ctx;
     const type3 = !!ctx.allType3;
-    // 本地删除（未绑定 / type=3）时，"案例数"应展示本地真实案例数（nonEmptyIds），
+    // 本地删除（未绑定 / type=3）时，"用例数"应展示本地真实用例数（nonEmptyIds），
     // 而非 caseCountForConfirm（type=3 时为 0，因其只统计可同步 TMS 的条数）。
     const displayCaseCount = (type3 || unbound) ? nonEmptyIds.length : caseCountForConfirm;
     const userConfirmed = confirmItems.length > 0
@@ -1269,7 +1269,7 @@ type CaseFileDecisionContext =
         caseCountForConfirm: number;
         /** 未绑定测试任务：跳过线上预检，仅本地删除 */
         unbound?: boolean;
-        /** 确认接口全部返回 type=3（案例从未推送 TMS / 无线上记录）：删除前仍弹确认（简化版），但不涉及 TMS 同步 */
+        /** 确认接口全部返回 type=3（用例从未推送 TMS / 无线上记录）：删除前仍弹确认（简化版），但不涉及 TMS 同步 */
         allType3?: boolean;
     }
     | {
@@ -1279,10 +1279,10 @@ type CaseFileDecisionContext =
     };
 
 /**
- * 为单个案例文件准备"决策上下文"：
+ * 为单个用例文件准备"决策上下文"：
  *   parse（复用 will 阶段快照）→ 埋点 → 校验测试任务绑定 → 调预检接口。
  *
- * 该函数**不弹任何 UI、不做真删/覆写**，只负责把"是否需要用户确认、需要展示哪些关联案例"
+ * 该函数**不弹任何 UI、不做真删/覆写**，只负责把"是否需要用户确认、需要展示哪些关联用例"
  * 计算清楚，供批量聚合弹窗和单文件弹窗共用。
  */
 async function prepareCaseFileDecisionContext(
@@ -1330,7 +1330,7 @@ async function prepareCaseFileDecisionContext(
     }
 
     const rowTsIds: string[] = rows.map(r => (r[tsIdx] == null ? '' : String(r[tsIdx]).trim()));
-    // 排除样例占位：样例行的 testcase_id 是占位文案（如"案例唯一标识，不可修改"/"TESTCASE_ID"），
+    // 排除样例占位：样例行的 testcase_id 是占位文案（如"用例唯一标识，不可修改"/"TESTCASE_ID"），
     // 并非真实线上标识，不应触发线上删除/预检；仅含样例占位行（或全空）的文件视为"无需线上操作"，直接本地删除。
     const nonEmptyIds = rowTsIds.filter(Boolean).filter(id => !isPlaceholderTsId(id));
 
@@ -1351,7 +1351,7 @@ async function prepareCaseFileDecisionContext(
         artifactId: path.basename(filePath),
         testTaskNo: taskTestTaskNo,
         subTestTaskId: taskSubTestTaskId,
-        // MBT 案例线上 sourceId 已去前缀，埋点按线上 ID 归因同样去前缀
+        // MBT 用例线上 sourceId 已去前缀，埋点按线上 ID 归因同样去前缀
         testcaseIds: nonEmptyIds.map(normalizeSourceId).join('|'),
     });
 
@@ -1384,8 +1384,8 @@ async function prepareCaseFileDecisionContext(
     // 校验 2：线上预检
     let confirmItems: DeleteConfirmItem[] = [];
     let caseCountForConfirm = nonEmptyIds.length;
-    // 确认接口仅返回 type=3（案例从未推送过 TMS，无任何线上记录/关联）时，
-    // 无需展示案例确认界面，直接删除（删除结果界面照常展示）。
+    // 确认接口仅返回 type=3（用例从未推送过 TMS，无任何线上记录/关联）时，
+    // 无需展示用例确认界面，直接删除（删除结果界面照常展示）。
     let allType3 = false;
     try {
         const resp = await confirmDeleteTestCase(extContext, taskInfoResult.taskInfo, nonEmptyIds);
@@ -1583,7 +1583,7 @@ async function finalizeCaseFileAfterUserConfirm(
         // 汇总分档：区分 type=1 / type=3（均计入 synced）
         deletedSuccess: String(syncResult.deletedSuccess.length),
         deletedSourceMissing: String(syncResult.deletedSourceMissing.length),
-        // 已删除案例 testcase_id 明细 + 文件路径（与全场景埋点字段命名保持一致）
+        // 已删除用例 testcase_id 明细 + 文件路径（与全场景埋点字段命名保持一致）
         ...caseDeletionTelemetryProps({
             filePath,
             synced: syncResult.synced,
@@ -1743,7 +1743,7 @@ async function finalizeHardDelete(filePath: string, opts?: FinalizeHardDeleteOpt
         // 文件可能已不存在或权限不足，忽略即可
     }
 
-    // 关闭已打开的案例编辑器 tab（若有）：用 revert + close 保底
+    // 关闭已打开的用例编辑器 tab（若有）：用 revert + close 保底
     let hadOpenPanel = false;
     try {
         const panel = BaseEditorProvider.getPanel(filePath);
@@ -1873,11 +1873,11 @@ async function restoreCaseFile(entry: WillBackupEntry): Promise<void> {
 }
 
 /**
- * 以案例编辑器重新打开文件（仅在"保留文件"路径调用）。
+ * 以用例编辑器重新打开文件（仅在"保留文件"路径调用）。
  * 非阻塞、失败静默。
  */
 async function reopenCaseFile(filePath: string): Promise<void> {
-    // 删除流程重开编辑器仅用于展示"保留原状"结果，不应再弹「案例格式校验」窗口
+    // 删除流程重开编辑器仅用于展示"保留原状"结果，不应再弹「用例格式校验」窗口
     const panel = await openCaseFileInEditor(filePath, { suppressValidationPrompt: true });
     if (panel) {
         TelemetryService.sendTelemetryEvent('caseFileDelete.reopen', {

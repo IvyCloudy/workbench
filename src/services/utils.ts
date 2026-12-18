@@ -135,13 +135,13 @@ document.querySelectorAll('button[data-act]').forEach(b => {
 // ============================================
 
 /**
- * 判断文件是否位于「临时文件」文件夹内，从而不应被识别为测试案例。
+ * 判断文件是否位于「临时文件」文件夹内，从而不应被识别为测试用例。
  *
  * 规则（强制）：路径中任一【目录段】（不含文件名本身）精确等于「临时文件」才判定命中。
- * 典型场景：测试任务/<任务>/测试案例/临时文件/xxx.json
+ * 典型场景：测试任务/<任务>/测试用例/临时文件/xxx.json
  *
- * 这些目录下的 .csv / .yaml / .yml / .json 一律不识别为案例，
- * 因此不支持案例编辑器展示、单文件推送、批量推送文件夹，且右键菜单（推送案例 / 绑定测试要点等）隐藏。
+ * 这些目录下的 .csv / .yaml / .yml / .json 一律不识别为用例，
+ * 因此不支持用例编辑器展示、单文件推送、批量推送文件夹，且右键菜单（推送用例 / 绑定测试要点等）隐藏。
  */
 export function isInTempFolder(filePath: string): boolean {
     if (!filePath) return false;
@@ -156,23 +156,23 @@ export function isInTempFolder(filePath: string): boolean {
 
 /**
  * 检查文件是否在合格目录下：
- *   测试任务/<任务目录>/测试案例/[...]/<file>
+ *   测试任务/<任务目录>/测试用例/[...]/<file>
  * 层级严格从【打开的工作区文件夹】起算：
  *   - 第 1 层必须是「测试任务」；
  *   - 第 2 层是测试任务名称（任意文件夹名，不强制 <编号>_<名称> 格式）；
- *   - 第 3 层必须是「测试案例」；
- *   - 案例文件可直接放在「测试案例」目录下，也可放在其子目录中。
- * 即入参 filePath 应为「相对工作区文件夹」的路径，且 parts[0]==='测试任务'、parts[2]==='测试案例'。
+ *   - 第 3 层必须是「测试用例」；
+ *   - 用例文件可直接放在「测试用例」目录下，也可放在其子目录中。
+ * 即入参 filePath 应为「相对工作区文件夹」的路径，且 parts[0]==='测试任务'、parts[2]==='测试用例'。
  *
  * 注意：位于「临时文件」文件夹（目录段精确等于「临时文件」）内的文件一律返回 false，
- *       不识别为测试案例（见 isInTempFolder 注释）。
+ *       不识别为测试用例（见 isInTempFolder 注释）。
  */
 export function isInQualifiedDir(filePath: string, filePattern: RegExp): boolean {
     if (!filePath || !filePattern.test(filePath)) {
         return false;
     }
 
-    // 临时文件夹内的文件不识别为测试案例（编辑器 / 推送 / 批量推送均据此排除）。
+    // 临时文件夹内的文件不识别为测试用例（编辑器 / 推送 / 批量推送均据此排除）。
     if (isInTempFolder(filePath)) return false;
 
     // 兼容 mac/Windows 分隔符（与右键菜单 when 正则使用的 [\\/] 一致），并去掉可能的首部空段
@@ -185,10 +185,10 @@ export function isInQualifiedDir(filePath: string, filePattern: RegExp): boolean
     if (parts[0] !== '测试任务') return false;
     // 第 2 层是任务目录（任意名称）
     if (!parts[1]) return false;
-    // 第 3 层必须是「测试案例」（不是则即使更深层存在合格三元组也不算，避免误判）
-    if (parts[2] !== '测试案例') return false;
+    // 第 3 层必须是「测试用例」（不是则即使更深层存在合格三元组也不算，避免误判）
+    if (parts[2] !== '测试用例') return false;
 
-    // 文件名匹配（文件可在 测试案例/ 目录或其子目录下）
+    // 文件名匹配（文件可在 测试用例/ 目录或其子目录下）
     const lastPart = parts[len - 1];
     return filePattern.test(lastPart);
 }
@@ -204,19 +204,19 @@ export function isInQualifiedDir(filePath: string, filePattern: RegExp): boolean
 export function explainUnqualified(relPath: string, typeName: string): string {
     const parts = relPath.split(/[\\/]/).filter(Boolean);
     const currentPath = parts.length ? parts.join(' / ') : '(无法解析相对路径)';
-    const expected = '测试任务 / <任务文件夹> / 测试案例 / … / <文件>';
+    const expected = '测试任务 / <任务文件夹> / 测试用例 / … / <文件>';
 
     const issues: string[] = [];
     if (parts.length < 4) {
         issues.push(
-            `· 路径层级不足：至少需要「测试任务 / 任务文件夹 / 测试案例 / 文件」四层，当前只有 ${parts.length} 层。`
+            `· 路径层级不足：至少需要「测试任务 / 任务文件夹 / 测试用例 / 文件」四层，当前只有 ${parts.length} 层。`
         );
     } else {
         if (parts[0] !== '测试任务') {
             issues.push(`· 第 1 层应为「测试任务」，当前为「${parts[0]}」。`);
         }
-        if (parts[2] !== '测试案例') {
-            issues.push(`· 第 3 层应为「测试案例」，当前为「${parts[2]}」。`);
+        if (parts[2] !== '测试用例') {
+            issues.push(`· 第 3 层应为「测试用例」，当前为「${parts[2]}」。`);
         }
     }
     // 多个「测试任务」目录通常是文件夹被重复嵌套了一层，最容易被忽略
@@ -225,15 +225,15 @@ export function explainUnqualified(relPath: string, typeName: string): string {
         issues.push('· 路径中存在多个「测试任务」目录，可能是文件夹被重复嵌套了一层。');
     }
 
-    const header = `该 ${typeName} 文件不在案例目录规则内，无法用「测试案例编辑器」打开。`;
+    const header = `该 ${typeName} 文件不在用例目录规则内，无法用「测试用例编辑器」打开。`;
     const structure = `要求的路径结构（相对打开的工作区根目录）：\n  ${expected}`;
     const current = `当前文件相对工作区的路径：\n  ${currentPath}`;
     const why = issues.length
         ? '问题定位：\n' + issues.join('\n')
-        : '问题定位：\n  · 不符合「测试任务 / <任务文件夹> / 测试案例」层级。';
+        : '问题定位：\n  · 不符合「测试任务 / <任务文件夹> / 测试用例」层级。';
     const hint = '排查建议：\n'
-        + '  · 将该文件移动到「测试任务 / 某任务 / 测试案例」目录下；\n'
-        + '  · 或在资源浏览器中右键文件，确认其处于正确目录后再「用测试案例编辑器打开」。';
+        + '  · 将该文件移动到「测试任务 / 某任务 / 测试用例」目录下；\n'
+        + '  · 或在资源浏览器中右键文件，确认其处于正确目录后再「用测试用例编辑器打开」。';
 
     return [header, '', structure, '', current, '', why, '', hint].join('\n');
 }

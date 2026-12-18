@@ -1,5 +1,5 @@
 /**
- * F13 · 案例附件公共能力测试
+ * F13 · 用例附件公共能力测试
  * 覆盖本地限制、记录归一化、推送映射、合法性校验与 multipart 构造。
  */
 import { describe, it, expect } from 'vitest';
@@ -70,7 +70,7 @@ describe('F13 · 推送 payload 的 fileList', () => {
     it('YAML 行有附件时映射 fileList，无附件时不输出该字段', () => {
         const base = {
             testcase_id: TS_ID,
-            name: '案例 A',
+            name: '用例 A',
             path: '功能/测试点/末级',
             test_type: '手工',
             steps: [{ operation: '操作', ui_expected: ['结果'] }],
@@ -86,7 +86,7 @@ describe('F13 · 推送 payload 的 fileList', () => {
     it('CSV 附件列 JSON 字符串也可映射', () => {
         const row = {
             testcase_id: TS_ID,
-            '名称': '案例 A',
+            '名称': '用例 A',
             '路径': '功能/测试点/末级',
             '执行方式': '手工',
             '步骤描述': '步骤1:\n操作',
@@ -100,7 +100,7 @@ describe('F13 · 推送 payload 的 fileList', () => {
     it('附件记录缺字段时抛结构化映射错误', () => {
         const row = {
             testcase_id: TS_ID,
-            name: '案例 A',
+            name: '用例 A',
             path: '功能/测试点/末级',
             test_type: '手工',
             steps: [{ operation: '操作', ui_expected: ['结果'] }],
@@ -121,7 +121,7 @@ describe('F13 · 附件合法性校验', () => {
         const rows = [
             {
                 testcase_id: TS_ID,
-                name: '案例 A',
+                name: '用例 A',
                 path: '功能/测试点/末级',
                 test_type: '手工',
                 steps: [{ operation: '操作', ui_expected: ['结果'] }],
@@ -137,7 +137,7 @@ describe('F13 · 附件合法性校验', () => {
     });
 
     it('无附件字段不产生失败', () => {
-        const rows = [{ testcase_id: TS_ID, name: '案例 A', file_list: [] }];
+        const rows = [{ testcase_id: TS_ID, name: '用例 A', file_list: [] }];
         const { failuresByKind } = runValidators(rows as any, (i: number) => i + 1);
         expect(failuresByKind['attachmentInvalid']).toBeUndefined();
     });
@@ -145,7 +145,7 @@ describe('F13 · 附件合法性校验', () => {
     it('旧附件记录中的 displayName 被剔除，展示统一用 fileName', () => {
         const rows = [{
             testcase_id: TS_ID,
-            name: '案例 A',
+            name: '用例 A',
             path: '功能/测试点/末级',
             test_type: '手工',
             steps: [{ operation: '操作', ui_expected: ['结果'] }],
@@ -172,7 +172,7 @@ describe('F13 · webview 附件列表归一化', () => {
         'utf8',
     );
     const start = coreSource.indexOf('function parseAttachmentRecordsForUiStrict');
-    const end = coreSource.indexOf('// MBT 案例仅允许修改路径列');
+    const end = coreSource.indexOf('// MBT 用例仅允许修改路径列');
     const sandbox = { console: { error: () => {} } };
     vm.runInNewContext(
         coreSource.slice(start, end)

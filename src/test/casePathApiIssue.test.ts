@@ -1,5 +1,5 @@
 /**
- * 案例路径合法性校验（非空 path 调接口判定，结果按行还原成失败项）
+ * 用例路径合法性校验（非空 path 调接口判定，结果按行还原成失败项）
  * ----------------------------------------------------------------------------
  * 空值由 validators.PATH_EMPTY_VALIDATOR 逐行拦截；非空 path 先经 pushDataMapper.normalizePath
  * 标准化后再查接口；接口异常 / 未回显时无法判定，跳过不拦截。
@@ -17,7 +17,7 @@ const item = (tcoPath: string, over: Record<string, any> = {}) => ({
     tcoPath, tcoType: 2, caseTotal: 0, pointTotal: 1, type: 1, data: [], ...over,
 });
 const rowsOf = (paths: string[]) => paths.map((p, i) => ({ testcase_id: `TS-${i + 1}`, path: p }));
-const SAMPLE_TSID = '案例唯一标识，不可修改';
+const SAMPLE_TSID = '用例唯一标识，不可修改';
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -27,11 +27,11 @@ beforeEach(() => {
 describe('接口判定规则', () => {
     it('三类非法路径给出对应文案，合法 / 未知类型放行', () => {
         expect(evaluateTcoPath(item('A/B/', { tcoType: 1 })))
-            .toBe('路径为功能条目，无测试要点，请核对路径');
+            .toBe('路径中的功能条目下无测试要点，请前往精益平台「TCO测试大纲」页面检查路径配置。');
         expect(evaluateTcoPath(item('A/B/', { tcoType: 2, pointTotal: 2 })))
-            .toBe('路径为非末级测试要点，请核对路径');
+            .toBe('路径中的测试要点非末级，请前往精益平台「TCO测试大纲」页面检查路径配置。');
         expect(evaluateTcoPath(item('A/B/', { tcoType: 2, pointTotal: 0, type: 3 })))
-            .toBe('路径上的测试要点不存在，请核对路径');
+            .toBe('路径中的测试要点不存在，请前往精益平台「TCO测试大纲」页面检查路径配置。');
         expect(evaluateTcoPath(item('A/B/'))).toBeNull();
         expect(evaluateTcoPath(item('A/B/', { tcoType: 9 }))).toBeNull();
     });
@@ -46,10 +46,10 @@ describe('按行还原失败项', () => {
             tsId: 'TS-1',
             rowIndex: 1,
             field: 'testCasePath',
-            columnName: '案例路径',
+            columnName: '用例路径',
             severity: 'error',
             category: 'casePath',
-            reason: '路径问题：路径为功能条目，无测试要点，请核对路径',
+            reason: '路径不合法：路径中的功能条目下无测试要点，请前往精益平台「TCO测试大纲」页面检查路径配置。',
         });
     });
 
@@ -168,7 +168,7 @@ describe('编辑期按需查询（incremental）', () => {
         expect(out).toHaveLength(1);
         expect(out[0]).toMatchObject({
             tsId: 'TS-2', rowIndex: 2,
-            reason: '路径问题：路径为非末级测试要点，请核对路径',
+            reason: '路径不合法：路径中的测试要点非末级，请前往精益平台「TCO测试大纲」页面检查路径配置。',
         });
     });
 
@@ -253,7 +253,7 @@ describe('编辑期按需查询（incremental）', () => {
         expect(out.map(f => [f.tsId, f.rowIndex])).toEqual([['TS-2', 2], ['TS-3', 3]]);
         expect(out[0]).toMatchObject({
             field: 'testCasePath', category: 'casePath', severity: 'error',
-            reason: '路径问题：路径格式无效，请核对路径',
+            reason: '路径不合法：路径格式无效，请前往精益平台「TCO测试大纲」页面检查路径配置。',
         });
         expect([...dropped]).toEqual([1, 2]);
     });

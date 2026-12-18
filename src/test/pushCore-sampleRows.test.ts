@@ -22,8 +22,8 @@ import { describe, it, expect } from 'vitest';
 import { extractSampleRows } from '../handlers/pushCore';
 
 // 与 fileIdentifier.ts 中一致（避免测试内直接 import 导致重复）
-const SAMPLE_LONG = '案例唯一标识，不可修改';
-const SAMPLE_SHORT = '案例唯一标识';
+const SAMPLE_LONG = '用例唯一标识，不可修改';
+const SAMPLE_SHORT = '用例唯一标识';
 
 /** 构造一条推送 row（对象形态，带 testcase_id 字段） */
 function row(tsId: string, extra: Record<string, any> = {}) {

@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  providers/BindDialogProvider.ts
- *  自定义"绑定测试案例 / 绑定测试要点"弹窗（Webview Panel）
+ *  自定义"绑定测试用例 / 绑定测试要点"弹窗（Webview Panel）
  * ----------------------------------------------------------------------------
  *  与 BaseWebviewProvider 的关系：
  *    - 本类是**独立的 Panel**，但每次打开都根据源文件生成不同标题与初始数据，
@@ -9,8 +9,8 @@
  *
  *  流程：
  *    1. 从源文件（.md/.xmind 或 .csv/.yaml/.json）判断"绑定方向"：
- *         - point → cases       右键测试要点，选择案例
- *         - case  → points      右键测试案例，选择要点
+ *         - point → cases       右键测试要点，选择用例
+ *         - case  → points      右键测试用例，选择要点
  *    2. 在同一测试任务子目录下扫描候选文件，标记已绑定 / 未绑定，
  *       连同当前已绑定状态传给 Webview。
  *    3. Webview 上勾选后 postMessage(save) → 落库到工作区文件。
@@ -108,12 +108,12 @@ function locateTaskRoot(sourceAbsPath: string): { taskRoot: string; taskName: st
 }
 
 /**
- * 在 "测试任务/<xxx>/测试案例" 或 "测试任务/<xxx>/测试大纲" 目录下递归扫描目标文件。
- * dirName = '测试案例' 时返回 csv/yaml/yml/json；'测试大纲' 时返回 md/xmind。
+ * 在 "测试任务/<xxx>/测试用例" 或 "测试任务/<xxx>/测试大纲" 目录下递归扫描目标文件。
+ * dirName = '测试用例' 时返回 csv/yaml/yml/json；'测试大纲' 时返回 md/xmind。
  *
  * 【异步版】主线程零阻塞，大目录不再假死。
  */
-async function scanCandidateFilesAsync(taskRoot: string, dirName: '测试案例' | '测试大纲'): Promise<string[]> {
+async function scanCandidateFilesAsync(taskRoot: string, dirName: '测试用例' | '测试大纲'): Promise<string[]> {
     const targetDir = path.join(taskRoot, dirName);
     let exists = false;
     try {
@@ -122,7 +122,7 @@ async function scanCandidateFilesAsync(taskRoot: string, dirName: '测试案例'
     } catch { /* ignore */ }
     if (!exists) return [];
 
-    const okExts = dirName === '测试案例'
+    const okExts = dirName === '测试用例'
         ? new Set(['.csv', '.yaml', '.yml', '.json'])
         : new Set(['.md', '.xmind']);
     const results: string[] = [];
@@ -161,7 +161,7 @@ export class BindDialogProvider {
 
     /**
      * 打开绑定弹窗。
-     * @param sourceUri 源文件（要点 md/xmind 或 案例 csv/yaml/json）
+     * @param sourceUri 源文件（要点 md/xmind 或 用例 csv/yaml/json）
      * @param direction 绑定方向
      */
     async open(sourceUri: vscode.Uri, direction: BindDirection): Promise<void> {
@@ -183,9 +183,9 @@ export class BindDialogProvider {
             return;
         }
 
-        const targetLabel = direction === 'point-to-cases' ? '测试案例' : '测试要点';
-        const title = direction === 'point-to-cases' ? '绑定测试案例' : '绑定测试要点';
-        const targetDir = direction === 'point-to-cases' ? '测试案例' : '测试大纲';
+        const targetLabel = direction === 'point-to-cases' ? '测试用例' : '测试要点';
+        const title = direction === 'point-to-cases' ? '绑定测试用例' : '绑定测试要点';
+        const targetDir = direction === 'point-to-cases' ? '测试用例' : '测试大纲';
         const targetDirAbs = path.join(loc.taskRoot, targetDir);
 
         // 2) 先打开 Panel + 展示 loading（避免大目录扫描时假死）
@@ -317,7 +317,7 @@ export class BindDialogProvider {
                     if (selectedAbsPaths.length > 1) {
                         panel.webview.postMessage({
                             command: 'saveError',
-                            message: `测试要点与测试案例为 1:1 关系，最多只能绑定 1 个${targetLabel}`,
+                            message: `测试要点与测试用例为 1:1 关系，最多只能绑定 1 个${targetLabel}`,
                         });
                         return;
                     }

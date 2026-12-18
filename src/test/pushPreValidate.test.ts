@@ -1,7 +1,7 @@
 /**
  * pushPreValidate · 推送前 testcase_id 校验
  * ----------------------------------------------------------------------------
- * 覆盖三类预校验：占位 TESTCASE_ID / 空值 / 案例唯一标识格式规范。
+ * 覆盖三类预校验：占位 TESTCASE_ID / 空值 / 用例唯一标识格式规范。
  * 格式合法值：标准 UUID、TC+uuid.hex、MA+uuid.hex。
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -50,7 +50,7 @@ describe('pushPreValidate · testcase_id 格式校验 (FORMAT_VALIDATOR)', () =>
     it('非法格式命中：记 reason + category + field', () => {
         const f = collectInvalidFormatFailures([row('abc123')], idx);
         expect(f).toHaveLength(1);
-        expect(f[0].reason).toBe('testcase_id的值不符合案例唯一标识规范');
+        expect(f[0].reason).toBe('testcase_id的值不符合用例唯一标识规范');
         expect(f[0].category).toBe('sourceId.format');
         expect(f[0].field).toBe('sourceId');
     });
@@ -76,7 +76,7 @@ describe('pushPreValidate · testcase_id 格式校验 (FORMAT_VALIDATOR)', () =>
             row('TC_EXPECTED_OBJECT_001'),               // 格式非法 → 应被拦下
             row('123e4567-e89b-12d3-a456-426614174000'), // 合法 UUID → 不拦
         ]);
-        const invalid = res.failures.find(f => f.reason.includes('案例唯一标识规范'));
+        const invalid = res.failures.find(f => f.reason.includes('用例唯一标识规范'));
         expect(invalid).toBeDefined();
         expect(invalid!.category).toBe('sourceId.format');
         expect(invalid!.field).toBe('sourceId');
@@ -146,11 +146,11 @@ describe('pushPreValidate · testcase_id 格式校验 (FORMAT_VALIDATOR)', () =>
             opts: { filePath: 'x.yaml', resolveRowIndex: (i: number) => i + 1 },
         } as any;
         const res = await stepPreValidate(ctx, [
-            row('案例唯一标识，不可修改'), // 中文样例 → 应跳过，不进失败、不剔除
-            row('案例唯一标识'),          // 中文样例短版 → 同上
+            row('用例唯一标识，不可修改'), // 中文样例 → 应跳过，不进失败、不剔除
+            row('用例唯一标识'),          // 中文样例短版 → 同上
             row('TC_EXPECTED_OBJECT_001'), // 格式非法 → 应被拦下
         ]);
-        const invalid = res.failures.find(f => f.reason.includes('案例唯一标识规范'));
+        const invalid = res.failures.find(f => f.reason.includes('用例唯一标识规范'));
         expect(invalid).toBeDefined();
         expect(res.failures).toHaveLength(1); // 仅格式非法那条，两条样例行被跳过
         expect(res.droppedIndex.has(0)).toBe(false); // 样例行保留，交由 step 3 过滤

@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  utils/fileIdentifier.ts
- *  文件标识工具：检测文件是否通过"新增测试案例"命令创建
+ *  文件标识工具：检测文件是否通过"新增测试用例"命令创建
  * ----------------------------------------------------------------------------
  *  新方案：使用 .plugin/.tms/testcase-viewer/created-files.json 记录
  *  
@@ -109,7 +109,7 @@ export function unmarkAsCreatedByCommand(filePath: string): void {
 }
 
 /**
- * 检测文件是否通过"新增测试案例"命令创建
+ * 检测文件是否通过"新增测试用例"命令创建
  * @param filePath 文件路径
  * @returns 是否通过命令创建
  */
@@ -131,10 +131,10 @@ export function getFileCreationInfo(filePath: string): { createdAt: string; vers
 // ============================================================================
 // 推送来源判定
 // ----------------------------------------------------------------------------
-// 根据文件来源和数据特征，判定案例推送的平台来源（testAgent / testAgentMA）。
+// 根据文件来源和数据特征，判定用例推送的平台来源（testAgent / testAgentMA）。
 // 规则（优先级从高到低）：
-//   1. 插件创建的案例文件 → testAgentMA
-//   2. 所选案例中任意 testcase_id 以 TC 开头 → testAgent
+//   1. 插件创建的用例文件 → testAgentMA
+//   2. 所选用例中任意 testcase_id 以 TC 开头 → testAgent
 //   3. 否则 → testAgentMA
 // ============================================================================
 
@@ -143,8 +143,8 @@ export type PushSource = 'testAgent' | 'testAgentMA';
 
 /**
  * 判定推送来源平台
- * @param filePath 案例文件绝对路径
- * @param rows     待推送的案例行数组（至少包含 testcase_id 字段）
+ * @param filePath 用例文件绝对路径
+ * @param rows     待推送的用例行数组（至少包含 testcase_id 字段）
  * @returns 推送来源平台标识
  */
 export function getPushSource(filePath: string, rows: any[]): PushSource {
@@ -213,7 +213,7 @@ export function showCreationInfoInStatusBar(filePath: string): vscode.StatusBarI
     
     const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
     statusBarItem.text = `$(symbol-method) 通过命令创建`;
-    statusBarItem.tooltip = `创建方式: 测试案例命令创建\n创建时间: ${info.createdAt || '未知'}\n版本: ${info.version || '1.0'}`;
+    statusBarItem.tooltip = `创建方式: 测试用例命令创建\n创建时间: ${info.createdAt || '未知'}\n版本: ${info.version || '1.0'}`;
     statusBarItem.show();
     
     return statusBarItem;
@@ -222,32 +222,32 @@ export function showCreationInfoInStatusBar(filePath: string): vscode.StatusBarI
 // ============================================================================
 // 模板示例行识别（方案 A）
 // ----------------------------------------------------------------------------
-// 通过"新增测试案例"命令创建的文件，会内置一行模板示例数据，用于展示表格
+// 通过"新增测试用例"命令创建的文件，会内置一行模板示例数据，用于展示表格
 // 字段结构。这条数据本身没有业务含义，不应作为最终推送数据上报后端。
 //
 // 判定规则（同时满足才视为示例行，避免误伤）：
 //   1. 文件必须是通过命令创建（isCreatedByCommand === true）
-//   2. 行的 testcase_id 等于占位文案 `案例唯一标识，不可修改`
+//   2. 行的 testcase_id 等于占位文案 `用例唯一标识，不可修改`
 //      —— 用户一旦修改 testcase_id（实际编辑后会自动生成 UUID），
 //        即视为真实数据，恢复正常推送。
 // ============================================================================
 
-/** 测试案例 id 列名（与 services/utils.ts 中 TS_ID_COLUMN 保持一致） */
+/** 测试用例 id 列名（与 services/utils.ts 中 TS_ID_COLUMN 保持一致） */
 const TS_ID_COLUMN = 'testcase_id';
 
 /** 模板示例行的 testcase_id 占位文案（与 examples/case_example.yaml 模板保持一致） */
-export const TEMPLATE_EXAMPLE_TS_ID = '案例唯一标识，不可修改';
+export const TEMPLATE_EXAMPLE_TS_ID = '用例唯一标识，不可修改';
 
 /** 简写形式的样例占位（列名字段的中文注释文案，也可能残留在数据行中） */
-export const TEMPLATE_EXAMPLE_TS_ID_SHORT = '案例唯一标识';
+export const TEMPLATE_EXAMPLE_TS_ID_SHORT = '用例唯一标识';
 
 /** 英文占位（模板中 testcase_id 字段的英文占位串，大小写不敏感） */
 export const TEMPLATE_EXAMPLE_TS_ID_EN = 'TESTCASE_ID';
 
 /**
  * 判断给定 testcase_id 值是否为"样例占位"，命中任一即视为不可推送的样例数据：
- *   - '案例唯一标识，不可修改'
- *   - '案例唯一标识'
+ *   - '用例唯一标识，不可修改'
+ *   - '用例唯一标识'
  *   - 'TESTCASE_ID'（大小写不敏感）
  *
  * 与 isCreatedByCommand 无关：**无论文件是否由插件命令创建**，只要行的 testcase_id
@@ -267,8 +267,8 @@ export function isPlaceholderTsId(tsId: any): boolean {
 
 /**
  * 仅判断给定 testcase_id 是否命中"中文样例占位"（不含英文 TESTCASE_ID）：
- *   - '案例唯一标识，不可修改'
- *   - '案例唯一标识'
+ *   - '用例唯一标识，不可修改'
+ *   - '用例唯一标识'
  *
  * 用于区分处理策略：
  *   - 中文样例占位：多选中出现该行时静默过滤；仅剩样例行时提示"为样例数据"。
@@ -287,7 +287,7 @@ export function isSampleTsId(tsId: any): boolean {
  * 判断给定行记录是否为模板示例行（仅按中文样例占位判定）。
  * 说明：这里不把 'TESTCASE_ID' 计入示例行，避免它被 filterTemplateExampleRows 静默过滤——
  * 英文占位需要走"阻断 + 弹窗"路径由调用方单独处理。
- * @param record 单条测试案例记录（对象形式）
+ * @param record 单条测试用例记录（对象形式）
  */
 export function isTemplateExampleRow(record: any): boolean {
     if (!record || typeof record !== 'object') return false;

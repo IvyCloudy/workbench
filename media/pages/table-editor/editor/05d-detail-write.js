@@ -14,7 +14,7 @@
  * ========================================================================== */
 
 // 当前活动 step 的 raw 对象引用（不存在时按需新建）
-// MBT 案例：明细弹窗只读，步骤级写操作统一守卫
+// MBT 用例：明细弹窗只读，步骤级写操作统一守卫
 function _dv2FrozenGuard() {
     if (!S._detailFrozen) return false;
     if (typeof showToast === 'function') showToast(MBT_FREEZE_NOTICE, 'error');
@@ -22,7 +22,7 @@ function _dv2FrozenGuard() {
 }
 
 function dv2GetActiveRaw() {
-    // MBT 案例：明细弹窗只读，任何写入入口都拿不到可写对象
+    // MBT 用例：明细弹窗只读，任何写入入口都拿不到可写对象
     if (S._detailFrozen) return null;
     var dt = getCurrentDetailTable();
     var ri = S._detailRowIdx;
@@ -321,7 +321,7 @@ function dv2MoveStep(di, direction) {
 }
 
 function saveDetailModal() {
-    // MBT 案例：明细弹窗只读，禁止保存任何修改
+    // MBT 用例：明细弹窗只读，禁止保存任何修改
     if (S._detailFrozen) {
         if (typeof showToast === 'function') showToast(MBT_FREEZE_NOTICE, 'error');
         closeDetailModal(true);

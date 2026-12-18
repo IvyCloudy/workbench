@@ -227,7 +227,7 @@ export class YamlFileParser implements FileParser {
                 origRecord = originalData[rowIdx];
             }
             headers.forEach((h, i) => {
-                // F13 · 附件是案例字段，不是通用对象数组明细表；始终按附件数组归一化写回。
+                // F13 · 附件是用例字段，不是通用对象数组明细表；始终按附件数组归一化写回。
                 // 避免前端 JSON 字符串被当成普通字符串，或被 detailTable 逻辑覆盖成 "[object Object]"。
                 if (isAttachmentFieldName(h)) {
                     try {
@@ -349,15 +349,15 @@ export class YamlFileParser implements FileParser {
     }
 
     /**
-     * 预检拦截器专用：用与案例编辑器**完全相同**的解析口径（loadYamlFromContent）尝试解析内容。
+     * 预检拦截器专用：用与用例编辑器**完全相同**的解析口径（loadYamlFromContent）尝试解析内容。
      *
-     * 返回 null 表示内容可被案例编辑器正常打开——即使存在可被 `doc.toJS()` 恢复的
-     * 语法瑕疵（如双引号字符串、裸特殊字符等），案例编辑器也能渲染，不应被拦截。
-     * 返回错误描述表示会触发案例编辑器错误页，应当切换为文本编辑器。
+     * 返回 null 表示内容可被用例编辑器正常打开——即使存在可被 `doc.toJS()` 恢复的
+     * 语法瑕疵（如双引号字符串、裸特殊字符等），用例编辑器也能渲染，不应被拦截。
+     * 返回错误描述表示会触发用例编辑器错误页，应当切换为文本编辑器。
      *
-     * 设计关键：拦截 / 放行判定必须与案例编辑器自身行为严格一致，避免把案例编辑器
+     * 设计关键：拦截 / 放行判定必须与用例编辑器自身行为严格一致，避免把用例编辑器
      * 本可打开的文件误杀（此前拦截器用 validateYamlContent 把 doc.errors 当 fatal
-     * 上报，比案例编辑器更严格，导致大量合法文件被错误拦截）。
+     * 上报，比用例编辑器更严格，导致大量合法文件被错误拦截）。
      */
     tryParseContent(content: string, filePath = ''): { line: number; message: string } | null {
         try {
@@ -475,7 +475,7 @@ export class YamlFileParser implements FileParser {
             if (!item || typeof item !== 'object') continue;
             for (const key of Object.keys(item)) {
                 if (detailFields.has(key)) continue;
-                // F13 · 附件对象数组归案例字段处理，不生成 detailTable。
+                // F13 · 附件对象数组归用例字段处理，不生成 detailTable。
                 if (isAttachmentFieldName(key)) continue;
                 const val = (item as any)[key];
                 if (Array.isArray(val)) {
@@ -761,7 +761,7 @@ export function getDetailFieldDisplay(field: string): string {
         children: '子项明细',
         items: '条目明细',
         subTasks: '子任务明细',
-        testCases: '测试案例明细',
+        testCases: '测试用例明细',
         dataSources: '数据源明细',
     };
     return displayNames[field] || field;

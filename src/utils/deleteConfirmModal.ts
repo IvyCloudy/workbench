@@ -1,11 +1,11 @@
 /**
  * ============================================================================
  *  utils/deleteConfirmModal.ts
- *  「单文件删除案例」确认弹窗（含关联表格版 + 无关联表格简化版）
+ *  「单文件删除用例」确认弹窗（含关联表格版 + 无关联表格简化版）
  * ----------------------------------------------------------------------------
  *  由 messageExtras.ts 拆分而来。承载单文件（N=1）删除路径的两个确认弹窗：
  *    · showDeleteConfirmModal        —— 含 type=2 执行/缺陷关联表格
- *    · showDeleteConfirmSimpleModal  —— 无关联案例的简洁版（首段直陈影响面）
+ *    · showDeleteConfirmSimpleModal  —— 无关联用例的简洁版（首段直陈影响面）
  *
  *  两者视觉规格完全一致（warning 配色 / 铺满 panel / 15px header / 20px body /
  *  10px footer），交互与结算保证相同：
@@ -22,7 +22,7 @@ import {
     baseModalCss_,
 } from './modalShared';
 
-/** 需要用户确认的案例条目（来自删除确认接口 type=2） */
+/** 需要用户确认的用例条目（来自删除确认接口 type=2） */
 export interface DeleteConfirmItem {
     sourceId: string;
     testCaseNo: string;
@@ -31,30 +31,30 @@ export interface DeleteConfirmItem {
     hasExec: string;
     /** 是否存在缺陷关联：'Y' 存在 / 'N' 不存在 */
     hasBug: string;
-    /** 案例来源 */
+    /** 用例来源 */
     sourceType?: string;
 }
 
 /**
- * 构建「删除案例确认」独立 webview 弹窗 HTML。
+ * 构建「删除用例确认」独立 webview 弹窗 HTML。
  *
  * 布局与表编辑器内删除确认保持一致：
- *   第 1 段：删除「文件」会一并删除 TMS 平台上的 N 条案例，并解除其执行与缺陷关联；
+ *   第 1 段：删除「文件」会一并删除 TMS 平台上的 N 条用例，并解除其执行与缺陷关联；
  *            如需继续操作，请忽略本提示（Y：存在，N：不存在）：
  *   第 2 段：表格（编号 / 名称 / 执行 / 缺陷），Y=存在 / N=不存在
  *   第 3 段：删除不可恢复，是否确认删除
  */
 /**
  * 正常（需同步 TMS）删除确认的"影响面"子句。
- * 当文件总案例数 > 可同步 TMS 的条数时（即文件里还有 type=3 / 本地案例），
- * 补充"共 N 条案例，其中 M 条会一并删除 TMS 平台上的案例"，避免只显示 TMS 子集而让用户低估删除影响。
+ * 当文件总用例数 > 可同步 TMS 的条数时（即文件里还有 type=3 / 本地用例），
+ * 补充"共 N 条用例，其中 M 条会一并删除 TMS 平台上的用例"，避免只显示 TMS 子集而让用户低估删除影响。
  */
 function buildSyncLead_(caseCount: number, totalCases?: number): string {
     if (totalCases != null && totalCases > caseCount) {
-        return `共 <span class="xs-dc-count">${totalCases}</span> 条案例，其中 `
-            + `<span class="xs-dc-count">${caseCount}</span> 条会一并删除 TMS 平台上的案例并解除执行与缺陷关联`;
+        return `共 <span class="xs-dc-count">${totalCases}</span> 条用例，其中 `
+            + `<span class="xs-dc-count">${caseCount}</span> 条会一并删除 TMS 平台上的用例并解除执行与缺陷关联`;
     }
-    return `会一并删除 TMS 平台上的 <span class="xs-dc-count">${caseCount}</span> 条案例，并解除其执行与缺陷关联`;
+    return `会一并删除 TMS 平台上的 <span class="xs-dc-count">${caseCount}</span> 条用例，并解除其执行与缺陷关联`;
 }
 
 function buildDeleteConfirmHtml(
@@ -84,11 +84,11 @@ function buildDeleteConfirmHtml(
 
     // 导语：聚焦「影响面」，文件路径独立成行展示；用户视线路径为「路径 → 影响面 → 表格 → footer 提示」
     const lead = unbound
-        ? '当前文件未绑定测试任务，删除仅清理本地，不会同步删除 TMS 平台上的案例。'
+        ? '当前文件未绑定测试任务，删除仅清理本地，不会同步删除 TMS 平台上的用例。'
         : `删除本文件${buildSyncLead_(caseCount, totalCases)}。`;
     // 表格上方独立 hint：说明表格的含义与 Y/N 语义
     const tblHint = items.length > 0
-        ? `以下 <b>${items.length}</b> 条案例存在执行/缺陷关联（下表「执行」「缺陷」列，Y=存在，N=不存在）：`
+        ? `以下 <b>${items.length}</b> 条用例存在执行/缺陷关联（下表「执行」「缺陷」列，Y=存在，N=不存在）：`
         : '';
 
     return `<!DOCTYPE html>
@@ -96,11 +96,11 @@ function buildDeleteConfirmHtml(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>删除案例</title>
+<title>删除用例</title>
 <style>
 ${baseModalCss_(headerBg, color, '')}
     /* ------------------------------------------------------------------ *
-     * 去弹窗化覆盖（本页专用）：与「批量删除案例」保持一致，直接铺满整个
+     * 去弹窗化覆盖（本页专用）：与「批量删除用例」保持一致，直接铺满整个
      * webview panel，不再呈现「浮在遮罩上的居中卡片」。baseModalCss_ 的
      * dialogExtra 故意传空串——本页对 .xs-modal-dialog 的宽高会被下方
      * 规则以 !important 全量覆盖为 100%。header 视觉规格同步对齐 pushUI。
@@ -140,7 +140,7 @@ ${baseModalCss_(headerBg, color, '')}
     <div class="xs-modal-dialog">
         <div class="xs-modal-header">
             <span class="xs-pr-icon">!</span>
-            <span class="xs-modal-title">${unbound ? '删除案例（仅本地删除，不会同步 TMS）' : `删除案例（共 ${totalCases ?? caseCount} 条 · 同步 TMS ${caseCount} 条）`}</span>
+            <span class="xs-modal-title">${unbound ? '删除用例（仅本地删除，不会同步 TMS）' : `删除用例（共 ${totalCases ?? caseCount} 条 · 同步 TMS ${caseCount} 条）`}</span>
         </div>
         <div class="xs-modal-body">
             <div class="xs-dc-file-path" title="${escapeHtml_(filePath)}">${escapeHtml_(filePath)}</div>
@@ -181,11 +181,11 @@ ${baseModalCss_(headerBg, color, '')}
 }
 
 /**
- * 展示「删除案例确认」弹窗（含执行/缺陷关联表格），阻塞等待用户选择。
+ * 展示「删除用例确认」弹窗（含执行/缺陷关联表格），阻塞等待用户选择。
  *
  * 与 confirmCaseFileDelete（VSCode 原生 modal）的区别：
  *   - 原生 modal 只能渲染纯文本，无法展示表格；本函数用独立 webview 承载表格。
- *   - 独立 webview 由本函数自己创建，**不依赖案例编辑器 panel**
+ *   - 独立 webview 由本函数自己创建，**不依赖用例编辑器 panel**
  *     （文件删除场景下 panel 可能不存在或已被销毁）。
  *
  * 结算保证（避免 waitUntil 永久挂起）：
@@ -202,7 +202,7 @@ export function showDeleteConfirmModal(
     return new Promise<boolean>((resolve) => {
         const panel = vscode.window.createWebviewPanel(
             'deleteConfirmModal',
-            '删除案例确认',
+            '删除用例确认',
             { viewColumn: vscode.ViewColumn.Active, preserveFocus: false },
             { enableScripts: true, retainContextWhenHidden: false },
         );
@@ -231,22 +231,22 @@ export function showDeleteConfirmModal(
 }
 
 /**
- * 构建「删除案例确认」**无关联表格**版独立 webview 弹窗 HTML。
+ * 构建「删除用例确认」**无关联表格**版独立 webview 弹窗 HTML。
  *
  * 与 buildDeleteConfirmHtml 的区别：
- *   - 无 type=2 关联明细（删除确认接口未返回需二次确认的案例）时用本函数；
- *   - 文案用首段直接说明"会同步删除 N 条案例"（不带"Y/N 说明"），保持简洁。
+ *   - 无 type=2 关联明细（删除确认接口未返回需二次确认的用例）时用本函数；
+ *   - 文案用首段直接说明"会同步删除 N 条用例"（不带"Y/N 说明"），保持简洁。
  *
  * 样式与 baseModalCss_ 完全一致（warning 配色 / 420px 宽 / 12px 16px header / 20px 16px body / 10px 16px footer），
- * 与「案例编辑器内删除」弹窗视觉完全统一。
+ * 与「用例编辑器内删除」弹窗视觉完全统一。
  */
 function buildDeleteConfirmSimpleHtml(filePath: string, fileName: string, caseCount: number, unbound: boolean = false, type3: boolean = false, totalCases?: number): string {
     const color = MODAL_COLOR_WARNING;
     const headerBg = MODAL_HEADER_BG_WARNING;
     const lead = unbound
-        ? `当前文件未绑定测试任务，删除将清理本地 <span class="xs-dc-count">${caseCount}</span> 条案例、不会同步删除 TMS 平台上的案例。是否继续删除？`
+        ? `当前文件未绑定测试任务，删除将清理本地 <span class="xs-dc-count">${caseCount}</span> 条用例、不会同步删除 TMS 平台上的用例。是否继续删除？`
         : (type3
-            ? `该文件的 <span class="xs-dc-count">${caseCount}</span> 条案例均未推送至 TMS 平台，删除将直接清理本地、不会同步删除 TMS 平台上的案例，此操作不可恢复。是否确定删除？`
+            ? `该文件的 <span class="xs-dc-count">${caseCount}</span> 条用例均未推送至 TMS 平台，删除将直接清理本地、不会同步删除 TMS 平台上的用例，此操作不可恢复。是否确定删除？`
             : `删除文件「${escapeHtml_(fileName)}」${buildSyncLead_(caseCount, totalCases)}。此操作不可恢复，是否确定删除？`);
 
     return `<!DOCTYPE html>
@@ -254,11 +254,11 @@ function buildDeleteConfirmSimpleHtml(filePath: string, fileName: string, caseCo
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>删除案例</title>
+<title>删除用例</title>
 <style>
 ${baseModalCss_(headerBg, color, '')}
     /* ------------------------------------------------------------------ *
-     * 去弹窗化覆盖（本页专用）：与「批量删除案例」/「删除结果」等页保持一致，
+     * 去弹窗化覆盖（本页专用）：与「批量删除用例」/「删除结果」等页保持一致，
      * 直接铺满整个 webview panel。dialogExtra 传空串；.xs-modal-dialog 的宽高
      * 由下方规则以 !important 全量覆盖为 100%。header 规格同步对齐 pushUI。
      * ------------------------------------------------------------------ */
@@ -278,7 +278,7 @@ ${baseModalCss_(headerBg, color, '')}
     <div class="xs-modal-dialog">
         <div class="xs-modal-header">
             <span class="xs-pr-icon">!</span>
-            <span class="xs-modal-title">${type3 ? '删除案例（仅本地清理，未推送 TMS）' : (unbound ? '删除案例（仅本地删除，不会同步 TMS）' : '删除案例')}</span>
+            <span class="xs-modal-title">${type3 ? '删除用例（仅本地清理，未推送 TMS）' : (unbound ? '删除用例（仅本地删除，不会同步 TMS）' : '删除用例')}</span>
         </div>
         <div class="xs-modal-body"><div class="xs-dc-file-path" title="${escapeHtml_(filePath)}">${escapeHtml_(filePath)}</div>${lead}</div>
         <div class="xs-modal-footer">
@@ -308,17 +308,17 @@ ${baseModalCss_(headerBg, color, '')}
 }
 
 /**
- * 展示「删除案例确认」**无关联表格**版弹窗，阻塞等待用户选择。
+ * 展示「删除用例确认」**无关联表格**版弹窗，阻塞等待用户选择。
  *
  * 与 showDeleteConfirmModal 的区别：
- *   - 本函数不渲染 type=2 关联表格，用于「删除确认接口未返回需二次确认的案例」的场景。
- *   - 文案更简洁（首段直接说明会同步删除 N 条案例，不可恢复），不需要 Y/N 表格说明。
+ *   - 本函数不渲染 type=2 关联表格，用于「删除确认接口未返回需二次确认的用例」的场景。
+ *   - 文案更简洁（首段直接说明会同步删除 N 条用例，不可恢复），不需要 Y/N 表格说明。
  *
  * 视觉/行为与 showDeleteConfirmModal 一致：warning 配色、独立 webview 模态框、
  * 用户点「确定删除」/「取消」/「✕」/遮罩/ESC/Cancel 进度条均可结算。
  *
  * 替代了之前使用 vscode.window.showWarningMessage（VSCode 原生 modal）的方案，
- * 现在案例文件删除的弹窗样式与「案例编辑器内删除」完全一致。
+ * 现在用例文件删除的弹窗样式与「用例编辑器内删除」完全一致。
  *
  * @returns true=用户确认删除；false=取消 / 关闭 / token 取消
  */
@@ -329,7 +329,7 @@ export function showDeleteConfirmSimpleModal(
     return new Promise<boolean>((resolve) => {
         const panel = vscode.window.createWebviewPanel(
             'deleteConfirmSimpleModal',
-            '删除案例确认',
+            '删除用例确认',
             { viewColumn: vscode.ViewColumn.Active, preserveFocus: false },
             { enableScripts: true, retainContextWhenHidden: false },
         );

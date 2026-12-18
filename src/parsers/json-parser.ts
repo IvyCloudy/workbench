@@ -32,7 +32,7 @@ export class JsonFileParser implements FileParser {
             content = await fs.promises.readFile(filePath, 'utf-8');
             // 空文件 / 全空白：与 YAML 解析器保持一致，返回空表而非抛异常。
             // 否则 JSON.parse('') 抛 SyntaxError，会令打开门控（checkTestCaseIdField）
-            // 走入"解析失败保守按案例文件处理"分支，把空 json 误当案例文件打开。
+            // 走入"解析失败保守按用例文件处理"分支，把空 json 误当用例文件打开。
             if (!content || content.trim() === '') {
                 return { tableData: { headers: [], rows: [] }, sourceData: [] };
             }
@@ -268,7 +268,7 @@ export class JsonFileParser implements FileParser {
         data.forEach(item => {
             if (!item || typeof item !== 'object') return;
             for (const key of Object.keys(item)) {
-                // F13 · 附件对象数组归案例字段处理，不生成 detailTable。
+                // F13 · 附件对象数组归用例字段处理，不生成 detailTable。
                 if (isAttachmentFieldName(key)) continue;
                 const val = (item as any)[key];
                 const isObjArr = Array.isArray(val) && val.length > 0 && typeof val[0] === 'object' && val[0] !== null;

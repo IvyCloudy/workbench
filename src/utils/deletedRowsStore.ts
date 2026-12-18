@@ -178,7 +178,7 @@ export async function syncDeletedRows(
     const failed: Array<{ tsId: string; reason: string }> = [];
 
     // ---- 调用线上删除接口（POST /test-task/delete-testcase） ----
-    //   入参：testTaskNo / subTestTaskId / sourceIds（即待删除案例的 testcase_id 列表）
+    //   入参：testTaskNo / subTestTaskId / sourceIds（即待删除用例的 testcase_id 列表）
     //   出参：body[] 中每项含 sourceId 与 type，type 取值：
     //     '1' 成功（sourceId 真实存在并已删除）
     //     '2' 失败（放入 failed，不清除本地追踪，可重试）
@@ -208,7 +208,7 @@ export async function syncDeletedRows(
             deletedSuccess.push(...targetIds);
             isLocalOnly = true;
         } else if (taskInfo.status === 'ok') {
-            // MBT 案例线上 sourceId 已去 MBT 前缀，删除请求同样去前缀；
+            // MBT 用例线上 sourceId 已去 MBT 前缀，删除请求同样去前缀；
             // 本地追踪 / 快照仍按原始 tsId（带 MBT）维护，响应解析时反查回原值。
             resp = await deleteTestCase(
                 cachedContext,

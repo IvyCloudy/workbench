@@ -1,10 +1,10 @@
 /* =============================================================================
  * 05i-attachment-modal.js
- * F13 · 案例附件管理弹窗
+ * F13 · 用例附件管理弹窗
  * -----------------------------------------------------------------------------
  * 入口：附件列单元格「管理」按钮 / 双击附件单元格。
- * 上传：用户手动选择文件 → 扩展端逐文件上传 → 成功后写入当前案例行的附件字段。
- * 失败：不写入案例，保留在列表中可重试；删除仅移除案例记录，不调用服务端删除。
+ * 上传：用户手动选择文件 → 扩展端逐文件上传 → 成功后写入当前用例行的附件字段。
+ * 失败：不写入用例，保留在列表中可重试；删除仅移除用例记录，不调用服务端删除。
  * ============================================================================= */
 
 function _attachmentState() {
@@ -21,7 +21,7 @@ function _attachmentState() {
 
 function openAttachmentModal(ri, ci) {
     if (!S.isCaseFile) {
-        if (typeof showToast === 'function') showToast('仅案例文件支持附件上传', 'error');
+        if (typeof showToast === 'function') showToast('仅用例文件支持附件上传', 'error');
         return;
     }
     if (typeof isFrozenRow === 'function' && isFrozenRow(ri, ci)) {
@@ -159,7 +159,7 @@ function _renderAttachmentProgress() {
     var closeBtn = document.getElementById('attachmentModalClose');
     var doneBtn = document.getElementById('attachmentModalDone');
     if (choose) choose.disabled = !!st.uploading;
-    // 上传期间禁止关闭：避免重开弹窗重置 requestId，导致成功结果无法写回案例。
+    // 上传期间禁止关闭：避免重开弹窗重置 requestId，导致成功结果无法写回用例。
     if (closeBtn) closeBtn.disabled = !!st.uploading;
     if (doneBtn) doneBtn.disabled = !!st.uploading;
     if (!box) return;
@@ -291,22 +291,22 @@ function onAttachmentUploadResult(m) {
                 return {
                     fileName: String((item && (item.fileName || item.displayName)) || '未知文件'),
                     filePath: '',
-                    message: '上传结果记录格式异常，未写入案例',
+                    message: '上传结果记录格式异常，未写入用例',
                 };
             }));
         }
         if (failures.length > 0) st.failures = st.failures.concat(failures);
     } catch (err) {
         writeFailed = true;
-        console.error('[attachment] 附件写入案例失败', err);
+        console.error('[attachment] 附件写入用例失败', err);
     }
     renderAttachmentModal();
 
     if (typeof showToast === 'function') {
         if (blockedByUnparsable) showToast('原附件数据无法解析，已中止写入以免覆盖，请刷新后重试', 'error');
-        else if (blockedByInvalidItems) showToast(normalizedItems.length ? '部分附件数据格式异常，未写入案例，请重试' : '附件已上传但数据格式异常，未写入案例，请重试', 'error');
-        else if (writeFailed) showToast('附件已上传但写入案例失败，请重试', 'error');
-        else if (normalizedItems.length > 0 && failures.length === 0) showToast('附件上传成功，已写入案例', 'success');
+        else if (blockedByInvalidItems) showToast(normalizedItems.length ? '部分附件数据格式异常，未写入用例，请重试' : '附件已上传但数据格式异常，未写入用例，请重试', 'error');
+        else if (writeFailed) showToast('附件已上传但写入用例失败，请重试', 'error');
+        else if (normalizedItems.length > 0 && failures.length === 0) showToast('附件上传成功，已写入用例', 'success');
         else if (normalizedItems.length > 0) showToast('部分附件上传成功，失败项可重试', 'info');
         else showToast('附件上传失败，请检查失败原因', 'error');
     }

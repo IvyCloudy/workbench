@@ -1,7 +1,7 @@
 /**
- * 案例路径非空校验（pathEmpty · error 级）
+ * 用例路径非空校验（pathEmpty · error 级）
  * ----------------------------------------------------------------------------
- * 回归场景：案例编辑时，文件中「部分行」path 为空应逐行标红。
+ * 回归场景：用例编辑时，文件中「部分行」path 为空应逐行标红。
  * 路径合法性校验只判定非空 path（需调接口），空值由行级 PATH_EMPTY_VALIDATOR
  * 承担：逐行定位 + field=testCasePath + 剔除行。
  */
@@ -12,7 +12,7 @@ import { runValidators, runValidatorsOnRowsPure } from '../preValidate/validator
 const TSID_1 = '123e4567-e89b-12d3-a456-426614174000';
 const TSID_2 = '223e4567-e89b-12d3-a456-426614174000';
 
-describe('pathEmpty · 案例路径非空（error 级）', () => {
+describe('pathEmpty · 用例路径非空（error 级）', () => {
     it('部分行 path 为空 → 仅该行命中，逐行定位且进入 droppedIndex', () => {
         const rows = [
             { [TS_ID_COLUMN]: TSID_1, path: '功能条目/测试要点/' },
@@ -23,7 +23,7 @@ describe('pathEmpty · 案例路径非空（error 级）', () => {
         expect(hits).toHaveLength(1);
         expect(hits[0]).toMatchObject({
             tsId: TSID_2,
-            reason: '案例路径未填写',
+            reason: '用例路径未填写',
             field: 'testCasePath',
             category: 'testCasePath.empty',
             severity: 'error',

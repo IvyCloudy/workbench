@@ -74,8 +74,8 @@ function hasStepsColumn() {
 var S = {
     dataType: __CFG.dataType,
     msgType: __CFG.msgType,
-    // 是否为案例文件（含 testcase_id）：由扩展端通过配置与 Data 帧下发；
-    // 非案例文件时隐藏/禁用案例专属功能（推送、格式校验、展开步骤、删除等）。
+    // 是否为用例文件（含 testcase_id）：由扩展端通过配置与 Data 帧下发；
+    // 非用例文件时隐藏/禁用用例专属功能（推送、格式校验、展开步骤、删除等）。
     isCaseFile: !!__CFG.isCaseFile,
     data: { headers: [], rows: [] },
     // 当前文档的绝对路径（由扩展端通过 Data 消息下发），用于 UI 状态命名空间隔离，
@@ -580,7 +580,7 @@ function init() {
     bindToolbar();
     bindDocument();
     bindContainerScroll();
-    // 非案例文件（不含 testcase_id）立即隐藏案例专属功能按钮，避免首屏闪烁
+    // 非用例文件（不含 testcase_id）立即隐藏用例专属功能按钮，避免首屏闪烁
     if (typeof applyNonCaseRestrictions === 'function') applyNonCaseRestrictions();
 }
 
@@ -750,7 +750,7 @@ window.addEventListener('message', function (e) {
     if (!m) return;
     var _caseFileChanged = false;
     if (m.type === S.msgType) {
-        // 是否为案例文件：以扩展端下发为准（动态，用户插入 testcase_id 列保存后会变 true）
+        // 是否为用例文件：以扩展端下发为准（动态，用户插入 testcase_id 列保存后会变 true）
         if (typeof m.isCaseFile === 'boolean') {
             _caseFileChanged = (S.isCaseFile !== m.isCaseFile);
             S.isCaseFile = m.isCaseFile;
@@ -802,7 +802,7 @@ window.addEventListener('message', function (e) {
         // 如果用户已有未保存修改或撤销栈，则忽略这次推送，避免覆盖用户编辑成果。
         // 例外：当扩展端带 force=true（如外部 TextEditor 修改了文件），强制覆盖以同步最新内容。
         // 用户保存的回包（saveHighlight）且本次 isCaseFile 发生翻转时，放行数据覆盖：
-        // 非案例文件插入/删除 testcase_id 列后，需以回包数据刷新前端（自动放开案例功能、刷上扩展端补的
+        // 非用例文件插入/删除 testcase_id 列后，需以回包数据刷新前端（自动放开用例功能、刷上扩展端补的
         // testcase_id 值），无需手动点刷新。常态（isCaseFile 未变）仍走 skip 保护编辑成果，避免实时
         // 自动保存每帧覆盖光标/选区。
         if (hasUserChanges && alreadyRendered && !m.force && !(m.reason === 'saveHighlight' && _caseFileChanged)) {
@@ -902,7 +902,7 @@ window.addEventListener('message', function (e) {
         dbg('🎨 render rows=' + S.data.rows.length + ' force=' + !!m.force + ' reason=' + (m.reason || ''));
         // 数据到达后按最新表头刷新「展开步骤」按钮显隐（YAML 且有 steps 列才显示）
         if (typeof updateExpandStepsBtnVisibility === 'function') updateExpandStepsBtnVisibility();
-        // 非案例文件（不含 testcase_id）限制功能：隐藏/禁用推送、格式校验、展开步骤、删除等
+        // 非用例文件（不含 testcase_id）限制功能：隐藏/禁用推送、格式校验、展开步骤、删除等
         if (typeof applyNonCaseRestrictions === 'function') applyNonCaseRestrictions();
         S.sel.clear();
         // 仅在数据真正被外部重置/重载时清空 mods；saveHighlight / pushSuccess / reload
@@ -1015,12 +1015,12 @@ window.addEventListener('message', function (e) {
         // F13 · 附件逐文件上传进度：由附件管理弹窗消费，不触发整表重绘。
         if (typeof onAttachmentUploadProgress === 'function') onAttachmentUploadProgress(m);
     } else if (m.type === 'attachmentUploadResult') {
-        // F13 · 附件上传终包：成功项写入案例，失败项保留在弹窗中可重试。
+        // F13 · 附件上传终包：成功项写入用例，失败项保留在弹窗中可重试。
         if (typeof onAttachmentUploadResult === 'function') onAttachmentUploadResult(m);
     } else if (m.type === 'confirmDeleteRowsResult') {
-        // 删除前的线上预检回包：存在「执行/缺陷」关联的案例走表格二次确认；
-        // 确认接口仅返回 type=3（案例从未推送过 TMS，无任何线上记录/关联）→ skipConfirm:true，
-        //   前端**不展示**案例确认界面，直接执行删除，删除结果界面照常展示（与案例文件删除路径一致）；
+        // 删除前的线上预检回包：存在「执行/缺陷」关联的用例走表格二次确认；
+        // 确认接口仅返回 type=3（用例从未推送过 TMS，无任何线上记录/关联）→ skipConfirm:true，
+        //   前端**不展示**用例确认界面，直接执行删除，删除结果界面照常展示（与用例文件删除路径一致）；
         // 预检「无结论」时由 requestDeleteConfirm 内部降级为简单确认；
         // 预检「等待超时」时 requestDeleteConfirm 已清空 S._deleteConfirmCb 并弹出
         //   「获取确认结果超时」提示（重试/取消），此处迟到的回包因 cb 为空而安全跳过；
@@ -1302,18 +1302,18 @@ function escapeHtml(str) {
         return ch;
     });
 }
-// ==================== MBT 案例冻结判定 ====================
-// MBT 案例（CMBT_AITEST 平台）：严格大写 MBT + 32 位小写字母数字。
+// ==================== MBT 用例冻结判定 ====================
+// MBT 用例（CMBT_AITEST 平台）：严格大写 MBT + 32 位小写字母数字。
 // 与 src/utils/testcaseId.ts 的 MBT_TESTCASE_ID 及 02a-render.js 的打标判定保持一致（不加 i 标志）。
 var _MBT_TESTCASE_ID_RE = /^MBT[0-9a-z]{32}$/;
 function isMbtTestcaseIdValue(value) {
     if (typeof value !== 'string') return false;
     return _MBT_TESTCASE_ID_RE.test(value.trim());
 }
-// MBT 案例冻结提示文案（业务约定：MBT 案例为业务关键案例，不允许在端到端流程中修改）
-var MBT_FREEZE_NOTICE = 'MBT业务关键案例，不允许在端到端流程中修改。';
+// MBT 用例冻结提示文案（业务约定：MBT 用例为业务关键用例，不允许在端到端流程中修改）
+var MBT_FREEZE_NOTICE = 'MBT业务关键用例，不允许在端到端流程中修改。';
 
-// 当前行是否为 MBT 案例：按 testcase_id 列取值判定（中文模板表头也统一为 testcase_id）。
+// 当前行是否为 MBT 用例：按 testcase_id 列取值判定（中文模板表头也统一为 testcase_id）。
 function isMbtRow(ri) {
     if (!S || !S.data || !S.data.rows || ri == null || ri < 0 || ri >= S.data.rows.length) return false;
     var headers = S.data.headers || [];
@@ -1435,7 +1435,7 @@ function formatAttachmentSummaryForUi(value) {
     return records.length + ' 个附件：' + display;
 }
 
-// MBT 案例仅允许修改路径列；其它列（含 testcase_id 列）全部冻结。
+// MBT 用例仅允许修改路径列；其它列（含 testcase_id 列）全部冻结。
 function isMbtFrozenCell(ri, ci) {
     return isMbtRow(ri) && ci !== getCasePathColIndex();
 }

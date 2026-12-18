@@ -27,13 +27,13 @@ body{font-family:system-ui,-apple-system,sans-serif;font-size:13px;background:va
 .xs-tc-badge .xs-tc-badge-text{letter-spacing:.2px}
 .xs-tc-badge-mask{color:#2e7d32;background:#e8f5e9;border-color:#c8e6c9}
 .xs-tc-badge-mask .xs-tc-badge-letter{background:#43a047}
-/* MBT 案例（CMBT_AITEST 平台）打标：红色 */
+/* MBT 用例（CMBT_AITEST 平台）打标：红色 */
 .xs-tc-badge-mbt{color:#c62828;background:#ffebee;border-color:#ffcdd2}
 .xs-tc-badge-mbt .xs-tc-badge-letter{background:#d32f2f;min-width:24px;letter-spacing:0}
 /* 与文本之间留白，避免紧贴 */
 .xs-tc-badge + .xs-tc-text{margin-left:6px}
 
-/* TextEditor 入口：图标 + "测试案例"字样 */
+/* TextEditor 入口：图标 + "测试用例"字样 */
 .xs-text-open{display:inline-flex;align-items:center;gap:4px;cursor:pointer;flex-shrink:0}
 .xs-text-open .xs-icon-btn{cursor:pointer}
 .xs-text-open-label{font-size:12px;color:#666;user-select:none}
@@ -485,7 +485,7 @@ tbody tr.selected td.xs-td.xs-td-failed-cell-warn{background:#fff3c4 !important;
     margin-left:-4px;
 }
 
-/* 行冻结：样例数据行（testcase_id 为占位值「案例唯一标识，不可修改」等）整行只读。
+/* 行冻结：样例数据行（testcase_id 为占位值「用例唯一标识，不可修改」等）整行只读。
    视觉与冻结列保持一致（浅灰底 + 灰字 + 禁止编辑光标），并在行号格加锁标记色提示。 */
 tbody tr.xs-tr-frozen td.xs-td{cursor:not-allowed;color:#6e7781}
 tbody tr.xs-tr-frozen td.xs-td .xs-cell-wrap{user-select:none}
@@ -598,9 +598,9 @@ tbody tr.xs-tr-frozen.selected td.xs-td{background:#dde7f3}
 .xs-prompt-type-warning .xs-prompt-title{color:#333}
 .xs-prompt-type-danger .xs-prompt-title{color:#333}
 .xs-prompt-message{font-size:13px;line-height:1.7;color:#333;padding:0 4px 8px;word-break:break-word;white-space:pre-wrap}
-/* ── 删除确认弹窗：需确认案例关联表格 ── */
+/* ── 删除确认弹窗：需确认用例关联表格 ── */
 .xs-dc-lead{font-size:13px;line-height:1.7;color:#333;margin:0 0 8px}
-/* 删除确认弹窗中"x 条案例"的红色加粗提醒样式（文件级删除 + 编辑器内删除共用） */
+/* 删除确认弹窗中"x 条用例"的红色加粗提醒样式（文件级删除 + 编辑器内删除共用） */
 .xs-dc-count{color:#d4380d;font-weight:700;font-size:15px;padding:0 2px}
 /* 表格上方独立 hint：解释表格含义与 Y/N 语义（与文件删除弹窗视觉规格保持一致） */
 .xs-dc-tbl-hint{font-size:13px;line-height:1.7;color:#333;margin:8px 0 6px}
@@ -922,7 +922,7 @@ tbody tr.xs-tr-push-failed .xse-table .xse-td-id .xse-idx-dot,
 .xs-pr-truncated{padding:8px 16px;font-size:12px;color:#888;background:#fafafa;border-top:1px solid #eee}
 
 /* ===== 前置校验窗口（05g）：按行分组卡片 =====
- * 语义：一张卡片 = 一行案例，卡片内列出该行的所有校验问题（error+warn 混排）。
+ * 语义：一张卡片 = 一行用例，卡片内列出该行的所有校验问题（error+warn 混排）。
  * 作用域限定在 #preValidateGateModal，避免污染推送结果/删除结果弹窗的传统分栏样式。
  */
 #preValidateGateModal .xs-pr-group{margin:8px 12px;border:1px solid #e5e5e5;border-radius:6px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,0.03)}
@@ -935,7 +935,7 @@ tbody tr.xs-tr-push-failed .xse-table .xse-td-id .xse-idx-dot,
 #preValidateGateModal .xs-pr-group-head .xs-pr-row{margin-right:4px}
 /* 2026-09-19 · 卡片头右侧「分类计数」样式：margin-left:auto 顶到右边缘；
    内部 .xs-pr-num.is-failed/is-warn 复用顶部 summary 的颜色（红/黄），保持视觉一致。
-   历史上此处曾放过📋复制案例 ID 按钮，用户反馈可读性优先已移除，样式一并清理。 */
+   历史上此处曾放过📋复制用例 ID 按钮，用户反馈可读性优先已移除，样式一并清理。 */
 #preValidateGateModal .xs-pr-group-count{margin-left:auto;color:#888;font-size:12px;font-variant-numeric:tabular-nums}
 #preValidateGateModal .xs-pr-group-count .xs-pr-num{font-weight:600;font-variant-numeric:tabular-nums;margin:0 2px}
 #preValidateGateModal .xs-pr-group-count .xs-pr-num.is-failed{color:var(--d,#e5484d)}
@@ -1118,7 +1118,7 @@ tbody tr.xs-tr-resized .xs-chip{white-space:normal}
 .xs-mp-btn-cancel{background:#fff;color:#666;border-color:#ccc}
 .xs-mp-btn-cancel:hover{background:#f5f5f5;filter:none}
 
-/* ==================== F13 · 案例附件 ==================== */
+/* ==================== F13 · 用例附件 ==================== */
 td .xs-attach-cell{display:flex;align-items:center;gap:6px;width:100%}
 td .xs-attach-summary{flex:1;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
 td .xs-attach-manage{flex:0 0 20px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:0;padding:0;border:0;border-radius:3px;background:transparent;color:var(--p);opacity:.5;cursor:pointer;vertical-align:middle;transition:opacity .12s,background .12s}

@@ -3,9 +3,9 @@
  * -------------------------------------------------------------
  * 必备列/字段存在性校验（结构完整性 · 2.3.5 新增）
  * -------------------------------------------------------------
- * 需求：《案例推送前置校验-待补充拦截需求文档》§2.3.5
+ * 需求：《用例推送前置校验-待补充拦截需求文档》§2.3.5
  *   · 校验目标：文件级结构性错误 —— 缺少任一必备列（CSV）/ 必备字段（YAML/JSON）
- *     会导致本文件所有案例都无法被正确解析或推送。
+ *     会导致本文件所有用例都无法被正确解析或推送。
  *   · 严重级：必备列分必填（error，硬拦截）与非必填（warn，仅提示不阻断）；
  *     目前仅 preconditions 为非必填（warn），其余为必填（error）。
  *     ※ description / type 已不再作为必备字段校验：推送映射层会补默认值
@@ -13,8 +13,8 @@
  *   · 判定规则：
  *       - CSV：以表头行为准，检查必备列是否全部存在（主列名 csvHeader 或别名
  *         csvAliases 任一命中即视为存在，兼容英文字段名 / 中文变体表头）；缺任一即命中。
- *       - YAML / JSON：以整个文件所有案例为整体判定 —— 若"全文件所有案例"
- *         均未出现某必备键，则该键命中缺失（只要文件里至少有一条案例包含该键，
+ *       - YAML / JSON：以整个文件所有用例为整体判定 —— 若"全文件所有用例"
+ *         均未出现某必备键，则该键命中缺失（只要文件里至少有一条用例包含该键，
  *         该键即视为存在，不命中）。
  *   · steps.*_expected 至少一个：三者中任一键在文件任一步骤出现过即通过；
  *     三者全部缺失才命中。CSV 只要有"预期结果"列即通过。
@@ -55,7 +55,7 @@ export interface RequiredFieldSpec {
      *
      * 口径以推送映射层 utils/pushDataMapper 为准：CSV 表头是规范中文列名，
      * YAML / JSON 源数据键只有英文（中文只是 headerLabels 的显示映射，不写回文件）。
-     * 故 name / path 只额外兼容对应的英文键，不再放行「案例名称」「用例路径」等
+     * 故 name / path 只额外兼容对应的英文键，不再放行「用例名称」「用例路径」等
      * 中文变体 —— 这些表头推送 mapper 读不到，必须由缺列校验在文件层拦下。
      */
     csvAliases?: string[];
@@ -75,7 +75,7 @@ export interface RequiredFieldSpec {
  *
  * 命名说明：
  *   · path / name / description / preconditions / type / test_type / priority
- *     → 顶层字段；YAML/JSON 只要至少一条案例包含该键即视为存在。
+ *     → 顶层字段；YAML/JSON 只要至少一条用例包含该键即视为存在。
  *   · steps.operation → step 内 operation 键；至少一条 step 含即视为存在。
  *   · steps.*_expected → ui/api/db_expected 三选一；任一在任一 step 中出现即通过。
  */
@@ -181,7 +181,7 @@ export function detectMissingColumnsForCsv(headers: string[] | undefined | null)
 }
 
 /**
- * 检测 YAML / JSON 源数据是否含全部必备字段（"全文件所有案例"整体判定）。
+ * 检测 YAML / JSON 源数据是否含全部必备字段（"全文件所有用例"整体判定）。
  *
  * @param sourceData parser.parse 后的 sourceData（可能为数组 / 单对象 / null）
  * @returns 缺失字段清单
@@ -193,7 +193,7 @@ export function detectMissingColumnsForYamlJson(sourceData: any): MissingColumnR
     else if (sourceData && typeof sourceData === 'object') recs = [sourceData];
     else recs = [];
 
-    // 空文件：所有必备键都算缺失（与需求"缺列会导致推送失败"一致，文件根本无法解析出案例）
+    // 空文件：所有必备键都算缺失（与需求"缺列会导致推送失败"一致，文件根本无法解析出用例）
     if (recs.length === 0) {
         return { missing: REQUIRED_FIELDS.map(toHit), ok: false };
     }

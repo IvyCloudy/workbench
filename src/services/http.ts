@@ -80,13 +80,13 @@ const PUSH_DEFAULT_TIMEOUT = 90 * 1000;
 const CONFIRM_DELETE_DEFAULT_TIMEOUT = 90 * 1000;
 
 /**
- * 删除「案例」接口默认超时（真实删除，与确认接口、编辑器预检统一为 90 秒）。
+ * 删除「用例」接口默认超时（真实删除，与确认接口、编辑器预检统一为 90 秒）。
  *
- * 背景：该接口按 sourceIds 批量删除线上案例，案例数较多时后端需逐条处理，
+ * 背景：该接口按 sourceIds 批量删除线上用例，用例数较多时后端需逐条处理，
  * 且可能需要一并清理关联的执行/缺陷关系，耗时显著高于普通查询接口。
  *
  * 沿用 DEFAULT_TIMEOUT(10s) 的额外风险在于：超时后客户端放弃等待，但**后端
- * 可能已经完成了删除** —— 会造成"线上已删、本地却判定为失败并保留案例行"的
+ * 可能已经完成了删除** —— 会造成"线上已删、本地却判定为失败并保留用例行"的
  * 数据不一致；而确认接口超时只是安全阻断（不删任何东西），后果轻得多。
  * 与推送接口同款"下限保护"原则：不被更小的通用配置值覆盖。
  */
@@ -544,7 +544,7 @@ export async function fetchTaskTree(context: vscode.ExtensionContext): Promise<a
 }
 
 /**
- * 查询测试案例
+ * 查询测试用例
  */
 export async function queryTestCases(
     context: vscode.ExtensionContext,
@@ -578,7 +578,7 @@ export async function queryTestCases(
 }
 
 /**
- * 查询线上案例路径（tcoPath）合法性信息。
+ * 查询线上用例路径（tcoPath）合法性信息。
  * 入参：taskInfo { testTaskNo, subTestTaskId } + tcoPath[]，
  * 返回每个路径的 tcoType / pointTotal / type 等，供「打开文件 / 推送前」共用的路径合法性校验判定。
  *   · tcoType=1 → 功能条目
@@ -594,7 +594,7 @@ export interface TcoPathQueryItem {
     data: any[];
 }
 
-/** 案例路径合法性校验接口的专用超时（优化 2）：打开校验等场景不应长时间阻塞，故单独封顶 8s。 */
+/** 用例路径合法性校验接口的专用超时（优化 2）：打开校验等场景不应长时间阻塞，故单独封顶 8s。 */
 const QUERY_TCO_PATH_TIMEOUT = 8 * 1000;
 
 export async function queryTcoPath(
@@ -605,7 +605,7 @@ export async function queryTcoPath(
     if (!tcoPaths || tcoPaths.length === 0) return [];
     const ctx = getExtensionContext();
     if (!ctx) {
-        console.warn('[queryTcoPath] 扩展上下文未初始化，跳过案例路径校验');
+        console.warn('[queryTcoPath] 扩展上下文未初始化，跳过用例路径校验');
         return [];
     }
     const url = `${await getApiBaseUrl(ctx)}/test-task/query-tco-path`;
@@ -624,7 +624,7 @@ export async function queryTcoPath(
             returnCode: response.data.returnCode || '',
             costMs: _costMs,
         });
-        throw new Error(response.data.errorMsg || '查询案例路径合法性失败');
+        throw new Error(response.data.errorMsg || '查询用例路径合法性失败');
     }
     TelemetryService.sendTelemetryEvent('api.queryTcoPath.ok', {
         returnCode: response.data.returnCode,
@@ -655,11 +655,11 @@ export async function batchImportData(
 }
 
 /**
- * 推送测试案例数据
+ * 推送测试用例数据
  *
  * @param artifactId   推送的文件名（如 testcases.csv）
  * @param taskInfo     必填，从文件路径解析得到的任务信息
- *                     目录格式：测试任务/<testTaskNo>_<subTestTaskName>/测试案例/<file>
+ *                     目录格式：测试任务/<testTaskNo>_<subTestTaskName>/测试用例/<file>
  *
  * 注：所有推送都会按 mapRowToCaseItem 进行字段映射（其内部按行表头自动选择
  *     中文 CSV / YAML 结构化分支），保证 caseList[] 始终符合后端契约。
@@ -735,8 +735,8 @@ export async function pushTestCase(
         const msg = String(err?.message || String(err));
         if (/超时|timeout|ETIMEDOUT/i.test(msg)) {
             throw new Error(
-                '推送案例超时（90 秒）未拿到推送结果。推送任务未终止（可能仍在 TMS 后台执行），'
-                + '请稍后到 TMS 平台查看案例是否推送成功；如需重试，可在案例编辑器中分批推送。'
+                '推送用例超时（90 秒）未拿到推送结果。推送任务未终止（可能仍在 TMS 后台执行），'
+                + '请稍后到 TMS 平台查看用例是否推送成功；如需重试，可在用例编辑器中分批推送。'
             );
         }
         throw err;
@@ -744,19 +744,19 @@ export async function pushTestCase(
 }
 
 /**
- * 删除测试案例（线上）。
+ * 删除测试用例（线上）。
  *
  * 后端契约：DELETE ${apiBaseUrl}/api/v1/delete-testAgent-case
  *   Body: { testTaskNo, subTestTaskId, sourceIds, operationUser }
  *
  * @param taskInfo  必填，从文件路径解析得到的任务信息
  *                  { testTaskNo, subTestTaskId }
- * @param sourceIds 必填，待删除案例的 testcase_id 列表（对应后端入参 sourceIds: List<string>）
+ * @param sourceIds 必填，待删除用例的 testcase_id 列表（对应后端入参 sourceIds: List<string>）
  *
  * 入参映射：
  *   - testTaskNo    → testTaskNo
  *   - subTestTaskId → subTestTaskId
- *   - sourceIds     → sourceIds（每个元素即案例的 testcase_id 字段值）
+ *   - sourceIds     → sourceIds（每个元素即用例的 testcase_id 字段值）
  *   - operationUser → "姓名/工号"，由配置 userName / userId 拼接（后端要求该格式）
  *
  * 出参与推送接口（pushTestCase）保持一致：
@@ -789,11 +789,11 @@ export async function deleteTestCase(
 
     const headers = await buildHeaders(context);
     const safeHeaders = maskSensitiveHeaders(headers);
-    console.log('[删除案例][请求] ───────────────────────────────');
-    console.log('[删除案例][请求] 时间:', _ts());
-    console.log('[删除案例][请求] DELETE', url);
-    console.log('[删除案例][请求] headers:', JSON.stringify(safeHeaders, null, 2));
-    console.log('[删除案例][请求] body  :', JSON.stringify(body, null, 2));
+    console.log('[删除用例][请求] ───────────────────────────────');
+    console.log('[删除用例][请求] 时间:', _ts());
+    console.log('[删除用例][请求] DELETE', url);
+    console.log('[删除用例][请求] headers:', JSON.stringify(safeHeaders, null, 2));
+    console.log('[删除用例][请求] body  :', JSON.stringify(body, null, 2));
 
     const _apiStart = Date.now();
     try {
@@ -803,10 +803,10 @@ export async function deleteTestCase(
         const deleteTimeout = Math.max(DELETE_CASE_DEFAULT_TIMEOUT, appConfig?.requestTimeoutMs || 0);
         const response = await makeRequest<ApiResponse>('DELETE', url, headers, JSON.stringify(body), deleteTimeout);
         const _costMs = String(Date.now() - _apiStart);
-        console.log('[删除案例][响应] 时间:', _ts(), 'status=', response.status,
+        console.log('[删除用例][响应] 时间:', _ts(), 'status=', response.status,
             'returnCode=', (response.data as any)?.returnCode,
             'errorMsg=', (response.data as any)?.errorMsg || '', '耗时(ms):', _costMs);
-        console.log('[删除案例][响应] body  :', JSON.stringify(response.data, null, 2));
+        console.log('[删除用例][响应] body  :', JSON.stringify(response.data, null, 2));
 
         maybeReportAuthFailure(response.status, 'deleteTestCase');
         const _rc = (response.data as any)?.returnCode || '';
@@ -815,7 +815,7 @@ export async function deleteTestCase(
                 httpStatus: String(response.status),
                 totalRows: String(sourceIds.length),
                 costMs: _costMs,
-                // 已删除案例 testcase_id 明细（与全场景埋点字段命名保持一致，含超长截断保护）
+                // 已删除用例 testcase_id 明细（与全场景埋点字段命名保持一致，含超长截断保护）
                 ...telemetryTsIdListProps({ deletedTestcaseIds: sourceIds }),
             });
         } else {
@@ -828,7 +828,7 @@ export async function deleteTestCase(
         }
         return response.data;
     } catch (err: any) {
-        console.error('[删除案例][异常] 时间:', _ts(), 'error=', String(err?.message || String(err)), err);
+        console.error('[删除用例][异常] 时间:', _ts(), 'error=', String(err?.message || String(err)), err);
         TelemetryService.sendTelemetryErrorEvent('api.deleteTestCase.exception', {
             totalRows: String(sourceIds.length),
             errorMessage: String(err?.message || String(err)).slice(0, 500),
@@ -840,26 +840,26 @@ export async function deleteTestCase(
 
 /**
  * 删除确认（线上预检）——在真正调用删除接口之前，先问一次后端：
- * 这些案例里哪些会连带删除「执行 / 缺陷」关联关系，需要用户二次确认。
+ * 这些用例里哪些会连带删除「执行 / 缺陷」关联关系，需要用户二次确认。
  *
  * 后端契约：POST ${apiBaseUrl}/api/v1/delete-testAgent-case-confirm
  *   Body: { testTaskNo, subTestTaskId, sourceIds, operationUser }
  *
  * @param taskInfo  必填，{ testTaskNo, subTestTaskId }
- * @param sourceIds 必填，待确认案例的 testcase_id 列表
+ * @param sourceIds 必填，待确认用例的 testcase_id 列表
  *
  * 出参 body[]：{ sourceId, type, data: Array<{ sourceId, testCaseNo, testCaseName, hasExec, hasBug, sourceType }> }
  *   type: 1 允许删除（无执行/缺陷关联）
  *         2 需要确认后删除（data 中每条 hasExec / hasBug 至少一个为 'Y'；一个 sourceId 可对应多条）
- *         3 案例不存在
- *   data 每项含 sourceType：案例来源
+ *         3 用例不存在
+ *   data 每项含 sourceType：用例来源
  *
  * 失败语义：本接口仅用于「提示增强」，因此**任何异常都不应阻断删除主流程**。
  *   调用方应在 catch 中降级为「不展示关联表格、按原有简单确认继续」。
  */
 export interface ConfirmDeleteCaseItem {
     sourceId: string;
-    /** 1 允许删除 / 2 需要确认后删除 / 3 案例不存在 */
+    /** 1 允许删除 / 2 需要确认后删除 / 3 用例不存在 */
     type: number;
     data?: Array<{
         sourceId?: string;
@@ -869,7 +869,7 @@ export interface ConfirmDeleteCaseItem {
         hasExec?: string;
         /** 是否存在缺陷关联：'Y' 存在 / 'N' 不存在 */
         hasBug?: string;
-        /** 案例来源 */
+        /** 用例来源 */
         sourceType?: string;
     }>;
 }
@@ -884,7 +884,7 @@ export async function confirmDeleteTestCase(
     const operationUser = (appConfig.userName || appConfig.userId)
         ? `${appConfig.userName || ''}/${appConfig.userId || ''}`
         : '';
-    // MBT 案例线上 sourceId 已去 MBT 前缀，删除确认请求同样去前缀；
+    // MBT 用例线上 sourceId 已去 MBT 前缀，删除确认请求同样去前缀；
     // 调用方仍用本地原始 tsId，响应回显由各自链路反查回本地值（与删除同步口径一致）。
     const requestSourceIds = (Array.isArray(sourceIds) ? sourceIds : []).map(normalizeSourceId);
     const body = {

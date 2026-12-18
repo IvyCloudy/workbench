@@ -89,7 +89,7 @@ describe('编辑器全链路：行号映射 / 接口成功计入', () => {
             { [TS_ID_COLUMN]: '' },                   // 2 空
             { [TS_ID_COLUMN]: 'TC12345' },            // 3 格式
             { [TS_ID_COLUMN]: 'MA12345' },            // 4 格式
-            { [TS_ID_COLUMN]: '案例ID123' },          // 5 格式
+            { [TS_ID_COLUMN]: '用例ID123' },          // 5 格式
             { [TS_ID_COLUMN]: '12345678-1234-1234-1234' }, // 6 格式
             { [TS_ID_COLUMN]: 'TC-abc-def' },         // 7 格式
             { [TS_ID_COLUMN]: 'test_case_x' },        // 8 格式
@@ -97,13 +97,13 @@ describe('编辑器全链路：行号映射 / 接口成功计入', () => {
             { [TS_ID_COLUMN]: MA_ID, ...legal },      // 10 合法
             { [TS_ID_COLUMN]: UUID_ID, ...legal },    // 11 合法
             // 枚举校验对所有行（含 tsId 非法行）都会跑；补上 type 隔离掉
-            // 「案例类型=缺失」噪声，使本用例只验证 tsId 预校验与行号一一映射。
+            // 「用例类型=缺失」噪声，使本用例只验证 tsId 预校验与行号一一映射。
         ].map(r => ({ type: '功能点类', ...r }));
         const pushIndexToRow = rows.map((_, i) => i + 1);
         const hooks = baseHooks();
         await runPush({
             extensionContext: {} as any,
-            filePath: '/tmp/tt/测试任务/x/测试案例/push.csv',
+            filePath: '/tmp/tt/测试任务/x/测试用例/push.csv',
             rows: rows as any,
             resolveRowIndex: (i: number) => pushIndexToRow[i] ?? i + 1,
             frontPushIndexToRow: pushIndexToRow,
@@ -124,7 +124,7 @@ describe('编辑器全链路：行号映射 / 接口成功计入', () => {
 
     it('含样例行：过滤后接口成功行行号仍正确映射到全局行', async () => {
         // 全局行 1=样例, 2..9=预校验失败, 10..12=合法(被选中)
-        const sampleRow = { [TS_ID_COLUMN]: '案例唯一标识，不可修改' };
+        const sampleRow = { [TS_ID_COLUMN]: '用例唯一标识，不可修改' };
         // 合法行需补齐 mapper 必填字段（description + steps.operation + ui_expected）
         const legal = { description: '推送测试', steps: [{ operation: '执行', ui_expected: ['ok'] }], test_type: '手工', type: '功能点类' };
         const rows = [
@@ -133,7 +133,7 @@ describe('编辑器全链路：行号映射 / 接口成功计入', () => {
             { [TS_ID_COLUMN]: '' },                   // 3 空
             { [TS_ID_COLUMN]: 'TC12345' },            // 4 格式
             { [TS_ID_COLUMN]: 'MA12345' },            // 5 格式
-            { [TS_ID_COLUMN]: '案例ID123' },          // 6 格式
+            { [TS_ID_COLUMN]: '用例ID123' },          // 6 格式
             { [TS_ID_COLUMN]: '12345678-1234-1234-1234' }, // 7 格式
             { [TS_ID_COLUMN]: 'TC-abc-def' },         // 8 格式
             { [TS_ID_COLUMN]: 'test_case_x' },        // 9 格式
@@ -149,7 +149,7 @@ describe('编辑器全链路：行号映射 / 接口成功计入', () => {
         const hooks = baseHooks();
         await runPush({
             extensionContext: {} as any,
-            filePath: '/tmp/tt/测试任务/x/测试案例/push.csv',
+            filePath: '/tmp/tt/测试任务/x/测试用例/push.csv',
             rows: payload as any,
             resolveRowIndex: (i: number) => pushIndexToRow[i] ?? i + 1,
             frontPushIndexToRow: pushIndexToRow,

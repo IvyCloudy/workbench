@@ -43,15 +43,15 @@ var PROTECTED_COLS = [
     // CSV 中文表头（与 examples/case_example.csv 表头一致）
     '路径',
     '名称',
-    '案例描述',
+    '用例描述',
     '前置条件',
     '步骤描述',
     '预期结果',
-    '案例类型',
+    '用例类型',
     '优先级',
     '执行方式',
-    // 推送案例相关字段（pushDataMapper 中 fieldOrDefault 使用的额外字段）
-    '关键案例',
+    // 推送用例相关字段（pushDataMapper 中 fieldOrDefault 使用的额外字段）
+    '关键用例',
     '项目说明',
     '计划执行次数'
 ];
@@ -520,13 +520,13 @@ function isFrozenCol(ci) {
 }
 
 // ==================== 行冻结（样例数据行）====================
-// 样例数据行：testcase_id 为占位值「案例唯一标识，不可修改 / 案例唯一标识」时，
+// 样例数据行：testcase_id 为占位值「用例唯一标识，不可修改 / 用例唯一标识」时，
 // 整行视为模板示例数据，完全只读——禁止进入编辑、粘贴、清空、批量填充、查找替换等
 // 任意内容写入。判定规则（仅中文样例占位）与后端 src/utils/fileIdentifier.ts 的
 // isSampleTsId 保持一致，避免前后端判定不一致。
 // 注意：英文占位 'TESTCASE_ID' 仅用于后端推送阻断弹窗，**不**纳入前端编辑冻结判定
 //       ——样例数据行的 testcase_id 实际并不存在 'TESTCASE_ID' 字面量。
-var SAMPLE_TS_ID_VALUES = ['案例唯一标识，不可修改', '案例唯一标识'];
+var SAMPLE_TS_ID_VALUES = ['用例唯一标识，不可修改', '用例唯一标识'];
 function isSampleTsIdValue(v) {
     if (v == null) return false;
     var s = String(v).trim();
@@ -543,7 +543,7 @@ function isFrozenRow(ri, ci) {
     if (tsIdx < 0) return false;
     // 样例数据行：整行冻结（与列无关）
     if (isSampleTsIdValue(row[tsIdx])) return true;
-    // MBT 案例：仅当明确指定列时按单元格冻结（路径列可改），不传列时返回 false，
+    // MBT 用例：仅当明确指定列时按单元格冻结（路径列可改），不传列时返回 false，
     // 保证整行删除 / 行级操作不被误拦截（MBT 行整行删除仍可用）。
     if (typeof ci === 'number' && typeof isMbtFrozenCell === 'function' && isMbtFrozenCell(ri, ci)) return true;
     return false;

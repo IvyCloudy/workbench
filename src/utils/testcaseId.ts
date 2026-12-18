@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  utils/testcaseId.ts
- *  testcase_id（案例唯一标识）格式校验工具
+ *  testcase_id（用例唯一标识）格式校验工具
  * ----------------------------------------------------------------------------
  *  约定（与 pushCore.stages.ts 的 TESTCASE_ID_PATTERN 保持一致）：
  *    - 标准 UUID：8-4-4-4-12 十六进制带连字符
@@ -24,19 +24,19 @@
 const STANDARD_TESTCASE_ID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(TC|MA)[0-9a-f]{32})$/i;
 
 /**
- * CMBT_AITEST 平台案例：严格大写 MBT 前缀 + 32 位小写字母数字（不带连字符的 uuid 形态）。
+ * CMBT_AITEST 平台用例：严格大写 MBT 前缀 + 32 位小写字母数字（不带连字符的 uuid 形态）。
  *   e.g. MBT58a41215a4be69bb3ca921687afa02f6
  * 注意与前两类不同：前缀大小写严格、后段不限制为 hex（[0-9a-z]），不加 i 标志。
  * 校验通过时推送.sourceId 去掉 MBT 前缀（见 normalizeSourceId），本地文件保留原值。
  */
 const MBT_TESTCASE_ID = /^MBT[0-9a-z]{32}$/;
 
-/** 是否为 CMBT_AITEST 案例 ID（严格大写 MBT + 32 位小写字母数字） */
+/** 是否为 CMBT_AITEST 用例 ID（严格大写 MBT + 32 位小写字母数字） */
 export function isMbtTestcaseId(tsId: string | undefined | null): boolean {
     return typeof tsId === 'string' && MBT_TESTCASE_ID.test(tsId.trim());
 }
 
-/** 推送用 sourceId：先 trim，再对 MBT 案例去掉 MBT 前缀，其余返回清洗后的值（幂等） */
+/** 推送用 sourceId：先 trim，再对 MBT 用例去掉 MBT 前缀，其余返回清洗后的值（幂等） */
 export function normalizeSourceId(tsId: string): string {
     const cleaned = typeof tsId === 'string' ? tsId.trim() : tsId;
     return isMbtTestcaseId(cleaned) ? cleaned.slice(3) : cleaned;

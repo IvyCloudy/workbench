@@ -1,5 +1,5 @@
 /**
- * 案例字段口径回归
+ * 用例字段口径回归
  * ----------------------------------------------------------------------------
  * 字段取值以推送映射层 utils/pushDataMapper 为准：YAML/JSON 源数据键只有英文，
  * CSV 表头是规范中文列名。缺列校验与行级校验必须对同一表头给出一致结论：
@@ -24,7 +24,7 @@ import { TS_ID_COLUMN } from '../services/utils';
 
 const VALID_TSID = '123e4567-e89b-12d3-a456-426614174000';
 const CSV_FULL_HEADERS = [
-    'testcase_id', '路径', '名称', '案例描述', '前置条件', '步骤描述', '预期结果', '案例类型', '优先级', '执行方式',
+    'testcase_id', '路径', '名称', '用例描述', '前置条件', '步骤描述', '预期结果', '用例类型', '优先级', '执行方式',
 ];
 const idx = (i: number) => i + 1;
 
@@ -72,11 +72,11 @@ describe('字段口径 · 缺列判定与行级校验一致', () => {
     });
 
     it('中文变体表头由缺列校验拦下（推送 mapper 读不到这些键）', () => {
-        const nameHeaders = CSV_FULL_HEADERS.map(h => h === '名称' ? '案例名称' : h);
+        const nameHeaders = CSV_FULL_HEADERS.map(h => h === '名称' ? '用例名称' : h);
         expect(detectMissingColumnsForCsv(nameHeaders).missing.map(m => m.label)).toContain('名称');
-        const pathHeaders = CSV_FULL_HEADERS.map(h => h === '路径' ? '案例路径' : h);
+        const pathHeaders = CSV_FULL_HEADERS.map(h => h === '路径' ? '用例路径' : h);
         expect(detectMissingColumnsForCsv(pathHeaders).missing.map(m => m.label)).toContain('路径');
-        expect(findCaseColumnIndex(['testcase_id', '案例路径'], CASE_PATH_COLUMN_ALIASES)).toBe(-1);
+        expect(findCaseColumnIndex(['testcase_id', '用例路径'], CASE_PATH_COLUMN_ALIASES)).toBe(-1);
     });
 });
 

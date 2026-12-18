@@ -1,5 +1,5 @@
 /**
- * MBT 案例（CMBT_AITEST 平台）专项回归
+ * MBT 用例（CMBT_AITEST 平台）专项回归
  * ----------------------------------------------------------------------------
  * 契约：
  *   1) testcase_id 严格大写 MBT + 32 位小写字母数字 → 校验放行；其余大小写/字符组合不放行；
@@ -46,7 +46,7 @@ describe('MBT 推送 sourceId 去前缀（本地值不变）', () => {
     };
 
     it('YAML 分支：sourceId 去 MBT，行对象 testcase_id 保持原值', () => {
-        const row = { ...minimal, testcase_id: MBT_ID, name: 'MBT案例' };
+        const row = { ...minimal, testcase_id: MBT_ID, name: 'MBT用例' };
         const item = mapRowToCaseItem(row as any);
         expect(item.sourceId).toBe(RAW);
         expect(row.testcase_id).toBe(MBT_ID);
@@ -55,19 +55,19 @@ describe('MBT 推送 sourceId 去前缀（本地值不变）', () => {
     it('中文 CSV 分支：sourceId 去 MBT', () => {
         const row = {
             testcase_id: MBT_ID,
-            名称: 'MBT案例',
-            案例描述: '推送测试',
+            名称: 'MBT用例',
+            用例描述: '推送测试',
             路径: '/账户中心/登录',
             执行方式: '手工',
-            案例类型: '功能点类',
+            用例类型: '功能点类',
             步骤描述: '步骤1:\n执行',
             预期结果: '步骤1:\nok',
         };
         expect(mapRowToCaseItem(row as any).sourceId).toBe(RAW);
     });
 
-    it('非 MBT 案例 sourceId 原样（幂等）', () => {
-        const row = { ...minimal, testcase_id: 'TCa1b2c3d4e5f60718293a4b5c6d7e8f90', name: '普通案例' };
+    it('非 MBT 用例 sourceId 原样（幂等）', () => {
+        const row = { ...minimal, testcase_id: 'TCa1b2c3d4e5f60718293a4b5c6d7e8f90', name: '普通用例' };
         expect(mapRowToCaseItem(row as any).sourceId).toBe(row.testcase_id);
         expect(normalizeSourceId(row.testcase_id)).toBe(row.testcase_id);
     });

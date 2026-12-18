@@ -27,7 +27,7 @@ describe('pointCaseLinker · pointId 为空字符串 → 仍能按路径匹配(t
     it('pointId 为 "" 且 parent_id 不为空 → 凭 pointPath 命中 type=2', async () => {
         const yaml = writeYaml('c.yaml', [
             '- testcase_id: TC-1',
-            '  name: 账号登录案例',
+            '  name: 账号登录用例',
             '  path: 账户中心/登录模块/账号登录',
             '  parent_id: LGN-001',   // 不为空,但 md 侧无此编号 → parent_id 命中失败
         ]);
@@ -45,10 +45,10 @@ describe('pointCaseLinker · pointId 为空字符串 → 仍能按路径匹配(t
     it('pointId 为空不进 byId(无编号),但仍进 byPath(可 path 匹配)', async () => {
         const yaml = writeYaml('c2.yaml', [
             '- testcase_id: TC-2a',
-            '  name: 账号登录案例',
+            '  name: 账号登录用例',
             '  path: 账户中心/登录模块/账号登录',
             '- testcase_id: TC-2b',
-            '  name: 密码错误案例',
+            '  name: 密码错误用例',
             '  path: 账户中心/登录模块/密码错误',
         ]);
         const pointList: PointItem[] = [
@@ -66,7 +66,7 @@ describe('pointCaseLinker · pointId 为空字符串 → 仍能按路径匹配(t
     it('pointId 为空且无合法 pointPath → 不参与任何匹配', async () => {
         const yaml = writeYaml('c3.yaml', [
             '- testcase_id: TC-3',
-            '  name: 案例',
+            '  name: 用例',
             '  path: 某模块/某要点',
         ]);
         const pointList: PointItem[] = [

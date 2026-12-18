@@ -1,14 +1,14 @@
 /**
  * pointCaseLinker 真实样例集成验证
  * 目标：用 /Users/myronliu/yyy/C001_测试/测试任务/TT001_测试任务1/ 下的
- *      测试要点(md) + 测试案例(yaml/json/csv) 做端到端联调，验证：
- *      1) 三种案例格式都能被正确解析并匹配
+ *      测试要点(md) + 测试用例(yaml/json/csv) 做端到端联调，验证：
+ *      1) 三种用例格式都能被正确解析并匹配
  *      2) type=1 / type=2 / type=3 三种匹配都能产生
  *      3) 末尾 -数字 剥离在真实数据上生效
- *      4) 孤儿案例被识别
+ *      4) 孤儿用例被识别
  *      5) 缓存命中（二次调用耗时不高于首次）
  *
- * 数据说明：本套件依赖大批量生成数据（登录/订单各 100 点，案例合计 1000 条）。
+ * 数据说明：本套件依赖大批量生成数据（登录/订单各 100 点，用例合计 1000 条）。
  * 若样例文件不存在则自动跳过。
  */
 import { describe, it, expect } from 'vitest';
@@ -18,9 +18,9 @@ import { linkPointsToCasesBatch, clearLinkerCache, type PointItem } from '../uti
 
 const ROOT = '/Users/myronliu/yyy/C001_测试/测试任务/TT001_测试任务1';
 const FILES = {
-  login: `${ROOT}/测试案例/关联样例_login.yaml`,
-  order: `${ROOT}/测试案例/关联样例_order.json`,
-  mixed: `${ROOT}/测试案例/关联样例_mixed.csv`,
+  login: `${ROOT}/测试用例/关联样例_login.yaml`,
+  order: `${ROOT}/测试用例/关联样例_order.json`,
+  mixed: `${ROOT}/测试用例/关联样例_mixed.csv`,
 };
 const MDS = {
   login: `${ROOT}/测试大纲/关联样例_登录模块.md`,
@@ -61,7 +61,7 @@ function parseMdPointList(mdPath: string): PointItem[] {
 }
 
 describe.skipIf(!allExist)('pointCaseLinker · 真实样例集成验证', () => {
-  it('批量匹配 1000 条真实案例：type1/2/3 均命中、剥离生效、孤儿被识别、缓存起作用', async () => {
+  it('批量匹配 1000 条真实用例：type1/2/3 均命中、剥离生效、孤儿被识别、缓存起作用', async () => {
     clearLinkerCache();
 
     const lgnPoints = parseMdPointList(MDS.login);

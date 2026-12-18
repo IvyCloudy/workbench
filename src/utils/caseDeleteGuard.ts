@@ -5,9 +5,9 @@
  *  故意不依赖 pointCaseDeleter / workspaceListeners，避免循环依赖与依赖倒置）。
  * ----------------------------------------------------------------------------
  *  为什么需要它：
- *    通过要点删除把案例文件清空后，caseFileRecoverableDelete 会用"可恢复删除"把文件
+ *    通过要点删除把用例文件清空后，caseFileRecoverableDelete 会用"可恢复删除"把文件
  *    移到回收站（vscode.workspace.fs.delete({ useTrash: true })，与"资源管理器直接删除
- *    案例文件"完全一致）。但该 API 会触发 workspaceListeners 的 onWillDeleteFiles /
+ *    用例文件"完全一致）。但该 API 会触发 workspaceListeners 的 onWillDeleteFiles /
  *    onDidDeleteFiles，若不加抑制，插件会把文件备份→还原→弹确认框，破坏"通过要点删除"
  *    的静默清理语义。
  *

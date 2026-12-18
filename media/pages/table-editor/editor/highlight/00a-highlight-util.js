@@ -9,7 +9,7 @@
  *    · resolveFieldColumnIndex / getFailedColumnsOfRow / getFieldSeverityOfColumn
  *    · getFailedStepCellsOfRow / isRowColFullyGranular（B4 细粒度）
  *    · parseHighlightedCells（extension payload → 内存态）
- *    · resolveHighlight（时间戳竞争唯一真源，与 docs/案例编辑器-校验/设计/高亮逻辑说明.md 第 2 节对齐）
+ *    · resolveHighlight（时间戳竞争唯一真源，与 docs/用例编辑器-校验/设计/高亮逻辑说明.md 第 2 节对齐）
  *
  *  命名空间：window.HighlightUtil / window.HighlightModel（本文件预先建立占位对象，
  *          后续 00b / 00c 依次 Object.assign 追加成员）。
@@ -44,16 +44,16 @@
         sourcePlatform: [],
         designer: [],
         // caseList[] 行级字段
-        sourceId:      ['testcase_id', '案例来源Id', '案例来源ID', 'sourceId'],
-        testCasePath:  ['path', '案例路径', '路径', '用例路径'],
-        testCaseName:  ['name', '案例名称', '名称', 'testCaseName'],
-        testCaseDes:   ['description', '案例描述', 'testCaseDes'], // 注：description 也可能落到 steps 列，见 note
+        sourceId:      ['testcase_id', '用例来源Id', '用例来源ID', 'sourceId'],
+        testCasePath:  ['path', '用例路径', '路径', '用例路径'],
+        testCaseName:  ['name', '用例名称', '名称', 'testCaseName'],
+        testCaseDes:   ['description', '用例描述', 'testCaseDes'], // 注：description 也可能落到 steps 列，见 note
         description:   ['steps', '步骤描述', '操作步骤', 'description'],
         expected:      ['steps', '预期结果', 'expected'],
         priority:      ['priority', '优先级'],
-        type:          ['type', '案例类型'],
+        type:          ['type', '用例类型'],
         preCondition:  ['preconditions', '前置条件', 'preCondition'],
-        keyFlag:       ['key_flag', '关键案例', 'keyFlag'],
+        keyFlag:       ['key_flag', '关键用例', 'keyFlag'],
         projectDes:    ['project_des', '项目说明', 'projectDes'],
         planExecNum:   ['plan_exec_num', '计划执行次数', 'planExecNum'],
         testType:      ['test_type', '执行方式', 'testType'],
@@ -344,7 +344,7 @@
 
     /**
      * 统一的时间戳竞争决策（唯一真源）
-     * 详细语义与 docs/案例编辑器-校验/设计/高亮逻辑说明.md 第 2 节保持一致。
+     * 详细语义与 docs/用例编辑器-校验/设计/高亮逻辑说明.md 第 2 节保持一致。
      */
     function resolveHighlight(ctx) {
         var bestTime = 0;

@@ -1,7 +1,7 @@
 /**
  * pushPreValidate · 「待补充」字面量软拦截（B1）
  * ----------------------------------------------------------------------------
- * 覆盖：《案例推送前置校验-待补充拦截需求文档》验收要点 1、2、5、7、10。
+ * 覆盖：《用例推送前置校验-待补充拦截需求文档》验收要点 1、2、5、7、10。
  *
  * 校验矩阵：
  *   - 极简子串命中（档位 1）：只要出现"待补充"三字即命中，不要求前后带「」或其它括号
@@ -51,7 +51,7 @@ describe('B1「待补充」软拦截 · 字面量识别边界', () => {
         expect(res.failures[0].field).toBe('testCaseDes');
     });
 
-    it('全角「待补充」命中（在案例描述中）', async () => {
+    it('全角「待补充」命中（在用例描述中）', async () => {
         const ctx = makeCtx();
         const res = await stepPreValidate(ctx, [
             { [TS_ID_COLUMN]: VALID_TSID_1, name: '登录用例', description: '这里是「待补充」' },
@@ -159,11 +159,11 @@ describe('B1「待补充」软拦截 · CSV 中文列名扫描', () => {
         expect(res.failures[0].field).toBe('expected');
     });
 
-    it('CSV 「前置条件」/「案例描述」列命中 → 对应 field', async () => {
+    it('CSV 「前置条件」/「用例描述」列命中 → 对应 field', async () => {
         const ctx = makeCtx();
         const res = await stepPreValidate(ctx, [
             { [TS_ID_COLUMN]: VALID_TSID_1, '前置条件': '「待补充」' },
-            { [TS_ID_COLUMN]: VALID_TSID_2, '案例描述': '整体「待补充」' },
+            { [TS_ID_COLUMN]: VALID_TSID_2, '用例描述': '整体「待补充」' },
         ]);
         expect(res.failures).toHaveLength(2);
         const fields = res.failures.map(f => f.field).sort();
@@ -179,13 +179,13 @@ describe('B1「待补充」软拦截 · 同行多字段命中', () => {
         ]);
         expect(res.failures).toHaveLength(1); // 同行合并为一条
         expect(res.failures[0].reason).toContain('步骤');
-        expect(res.failures[0].reason).toContain('案例描述');
-        // primaryField 取"步骤操作"（CHECKS 顺序里排在案例描述前）
+        expect(res.failures[0].reason).toContain('用例描述');
+        // primaryField 取"步骤操作"（CHECKS 顺序里排在用例描述前）
         expect(res.failures[0].field).toBe('description');
     });
 });
 
-describe('D4 · 案例名称非空硬拦截（nameEmpty · error 级）', () => {
+describe('D4 · 用例名称非空硬拦截（nameEmpty · error 级）', () => {
     it('YAML `name` 存在但为空串 → error 级 nameEmpty，行被剔除', async () => {
         const ctx = makeCtx();
         const res = await stepPreValidate(ctx, [
@@ -282,7 +282,7 @@ describe('B1「待补充」软拦截 · 与硬拦截互斥', () => {
     it('样例占位行（isSampleTsId）豁免所有 validator，包括「待补充」', async () => {
         const ctx = makeCtx();
         const res = await stepPreValidate(ctx, [
-            { [TS_ID_COLUMN]: '案例唯一标识，不可修改', description: '「待补充」' },
+            { [TS_ID_COLUMN]: '用例唯一标识，不可修改', description: '「待补充」' },
         ]);
         expect(res.failures).toHaveLength(0);
         expect(res.droppedIndex.size).toBe(0);

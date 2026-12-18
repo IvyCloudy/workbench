@@ -8,7 +8,7 @@
  *    2) parent_id 支持数组 / 逗号分号分隔
  *    3) parent_id 尾号 -N 剥离
  *    4) path 归一化（分隔符/首尾斜杠/连续空白）
- *    5) 一对多（同点多案例）+ 同 point 内 testcase_id 去重
+ *    5) 一对多（同点多用例）+ 同 point 内 testcase_id 去重
  *    6) 多对多（一个 case 命中同一 point 的多个来源 → 合并为 type=1）
  *    7) Q14 前提：同一 case 命中多个不同 point → 保留最强 type + multiHitCases
  *    8) 空入参 / filePath 为空 / pointList 空

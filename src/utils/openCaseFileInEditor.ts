@@ -1,13 +1,13 @@
 /**
  * ============================================================================
  *  utils/openCaseFileInEditor.ts
- *  以案例编辑器（testcaseViewer.unifiedEditor）打开文件的共享工具
+ *  以用例编辑器（testcaseViewer.unifiedEditor）打开文件的共享工具
  * ----------------------------------------------------------------------------
  *  收敛两类调用方的重复实现（删除结果页跳转 / 删除取消后重开 / 推送结果页跳转 /
  *  推送发起前打开）：
  *
  *   · suppressValidationPrompt=true —— "只为展示结果"的场景（删除 / 推送结果页
- *     跳转、删除取消后重开编辑器）。这些场景若先弹「案例格式校验」，用户必须关掉
+ *     跳转、删除取消后重开编辑器）。这些场景若先弹「用例格式校验」，用户必须关掉
  *     它才能看到删除 / 推送结果。抑制按文件路径登记，待面板 ready 后解除：
  *       - markReady 由 webview ready 消息触发，必晚于 resolveWebviewView 内的
  *         triggerEditValidationOnWebviewOpen（打开校验），因此 waitReady 兑现后
@@ -32,7 +32,7 @@ import {
 const TESTCASE_EDITOR_VIEWTYPE = 'testcaseViewer.unifiedEditor';
 
 export interface OpenCaseFileInEditorOptions {
-    /** 抑制「案例格式校验」弹窗（结果展示场景传 true） */
+    /** 抑制「用例格式校验」弹窗（结果展示场景传 true） */
     suppressValidationPrompt?: boolean;
     /** 等待 webview ready 的超时（毫秒），默认 3000 */
     waitReadyMs?: number;
@@ -41,7 +41,7 @@ export interface OpenCaseFileInEditorOptions {
 }
 
 /**
- * 以案例编辑器打开文件并等待 webview ready，返回其 panel（失败 / 超时返回 undefined）。
+ * 以用例编辑器打开文件并等待 webview ready，返回其 panel（失败 / 超时返回 undefined）。
  *
  * @param filePath 文件绝对路径
  * @param opts     见 OpenCaseFileInEditorOptions

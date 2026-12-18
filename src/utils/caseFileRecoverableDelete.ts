@@ -1,15 +1,15 @@
 /**
  * ============================================================================
  *  utils/caseFileRecoverableDelete.ts
- *  案例文件「可恢复删除」工具（实现需求文档 F4）
+ *  用例文件「可恢复删除」工具（实现需求文档 F4）
  * ----------------------------------------------------------------------------
- *  职责：用于"通过测试要点删除、案例文件被清空后整体删除"等需要主动删掉案例文件的
- *  场景，使其与"资源管理器直接删除案例文件"在可恢复性上**完全一致**——文件进回收站、
+ *  职责：用于"通过测试要点删除、用例文件被清空后整体删除"等需要主动删掉用例文件的
+ *  场景，使其与"资源管理器直接删除用例文件"在可恢复性上**完全一致**——文件进回收站、
  *  可找回，不再"静默永久丢失"。
  *
  *  做法（仅走回收站，不做额外 tmp 备份）：
  *    1) 复用 VS Code 原生 Move to Trash：`vscode.workspace.fs.delete(uri, { useTrash: true })`
- *       —— 与"资源管理器直接删除案例文件"走的是同一条 OS 回收站路径，用户可从回收站找回；
+ *       —— 与"资源管理器直接删除用例文件"走的是同一条 OS 回收站路径，用户可从回收站找回；
  *    2) 删除期间通过抑制开关（见 caseDeleteGuard.ts 的 suppressDeleteForPath /
  *       isDeleteSuppressed）抑制 workspaceListeners 的删除拦截
  *       （onWillDeleteFiles / onDidDeleteFiles 对受抑制路径提前跳过），避免插件把文件
@@ -41,9 +41,9 @@ export interface RecoverableDeleteResult {
 }
 
 /**
- * 把案例文件移到回收站（复用 VS Code 原生 Move to Trash）；trash 不可用时降级物理删除。
+ * 把用例文件移到回收站（复用 VS Code 原生 Move to Trash）；trash 不可用时降级物理删除。
  *
- * @param casePath 案例文件绝对路径
+ * @param casePath 用例文件绝对路径
  * @returns 是否走回收站 / 是否删除成功 / 失败原因
  */
 export async function deleteCaseFileRecoverable(casePath: string): Promise<RecoverableDeleteResult> {

@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  utils/deleteFeedback.ts
- *  「案例删除」反馈链路的统一调用入口
+ *  「用例删除」反馈链路的统一调用入口
  * ----------------------------------------------------------------------------
  *  背景：19683713 → 48dc35b8 期间 utils/message.ts 新增了三块能力：
  *      1. showApiError           —— 后端非成功返回码的统一提示
@@ -25,7 +25,7 @@ export type { DeleteConfirmItem, PushFailure };
 /**
  * 从同步删除结果构造「删除失败明细」列表（供 reportDeleteResult 弹窗渲染）。
  *
- * 统一各调用点（编辑器内删除 / 案例文件删除）对
+ * 统一各调用点（编辑器内删除 / 用例文件删除）对
  * `result.failed → PushFailure[]` 的转换口径，避免重复手写 map + 兜底文案。
  *
  * @param result          syncDeletedRows 的返回结果
@@ -39,9 +39,9 @@ export function buildDeleteFailures(
 }
 
 /**
- * 统一把「删除同步结果」回传案例编辑器面板（渲染成功行删除 + 失败行高亮/置灰 + # 列 tooltip）。
+ * 统一把「删除同步结果」回传用例编辑器面板（渲染成功行删除 + 失败行高亮/置灰 + # 列 tooltip）。
  *
- * 收敛编辑器内删除、案例文件删除两处重复的
+ * 收敛编辑器内删除、用例文件删除两处重复的
  * `postMessage({type:'deleteRowsResult'})` 拼接逻辑（P1 去重），
  * 避免 synced / failed / reasons / deletedSuccess / deletedSourceMissing 字段口径漂移。
  *
@@ -135,7 +135,7 @@ export function notifyPrecheckBlocked(params: {
 }
 
 /**
- * 删除案例前的确认弹窗（含执行/缺陷关联表格）。
+ * 删除用例前的确认弹窗（含执行/缺陷关联表格）。
  *
  * @returns true=用户确认删除；false=取消 / 关闭 / token 取消
  */

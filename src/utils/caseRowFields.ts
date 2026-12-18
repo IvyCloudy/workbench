@@ -1,9 +1,9 @@
 /**
- * 案例行字段读取（纯函数层）
+ * 用例行字段读取（纯函数层）
  * ----------------------------------------------------------------------------
  * 统一 `testcase_id` / 名称 / 路径字段的读取口径，供行级校验器（preValidate/validators）
  * 与路径合法性校验（utils/casePathValidator）共用，避免各自维护别名表与大小写兼容逻辑
- * 而产生判定差异（例如「重复案例名称」漏报、YAML 通路只认 `rec.path` 而静默跳过）。
+ * 而产生判定差异（例如「重复用例名称」漏报、YAML 通路只认 `rec.path` 而静默跳过）。
  *
  * 约定：
  *   · 精确别名优先，其次按「去空白 + 小写」匹配表头大小写变体；
@@ -19,22 +19,22 @@ import type { PushInterfaceField } from './pushFailure';
 
 export { TS_ID_COLUMN } from '../services/utils';
 
-/** 案例路径规范键：YAML `path` / CSV「路径」（与 pushDataMapper 一致） */
+/** 用例路径规范键：YAML `path` / CSV「路径」（与 pushDataMapper 一致） */
 export const CASE_PATH_COLUMN_ALIASES: readonly string[] = ['path', '路径'];
-/** 案例名称规范键：YAML `name` / CSV「名称」（与 pushDataMapper 一致） */
+/** 用例名称规范键：YAML `name` / CSV「名称」（与 pushDataMapper 一致） */
 export const CASE_NAME_COLUMN_ALIASES: readonly string[] = ['name', '名称'];
 
 /** 路径列的展示标签 / 接口字段码 / 失败项展示口径（行级失败项统一取用） */
-export const CASE_PATH_COLUMN_LABEL = '案例路径';
+export const CASE_PATH_COLUMN_LABEL = '用例路径';
 export const CASE_PATH_FIELD: PushInterfaceField = 'testCasePath';
 /**
  * 路径合法性校验 reason 的类别前缀。
  * 与「问题列」解耦：columnName 仍取 CASE_PATH_COLUMN_LABEL 做列定位/高亮，
- * reason 前缀改为标明问题类别（"路径问题："），不再复用列名，避免把类别与列定位混为一谈。
+ * reason 前缀统一为「路径不合法：」，不再复用列名，避免把类别与列定位混为一谈。
  */
-export const CASE_PATH_REASON_PREFIX = '路径问题';
+export const CASE_PATH_REASON_PREFIX = '路径不合法';
 /** 保持字面量不变：validators.classifyFailure 依赖 reason 归类 */
-export const CASE_PATH_EMPTY_REASON = '案例路径未填写';
+export const CASE_PATH_EMPTY_REASON = '用例路径未填写';
 
 export interface CaseFieldValue {
     /** 是否找到该字段（含大小写变体）；字段完全缺省时为 false */
